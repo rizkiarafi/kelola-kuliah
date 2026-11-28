@@ -114,7 +114,7 @@ export default function KpiCards({
               </p>
               <div className="flex items-center justify-between gap-2 mt-1 text-[11px]">
                 <span className="text-emerald-100/80 truncate">
-                  {nearestTask.course_code || nearestTask.course_name}
+                  {nearestTask.course_name}
                 </span>
                 <span
                   className={`font-mono font-semibold tabular-nums shrink-0 ${
@@ -214,7 +214,7 @@ export default function KpiCards({
                 {mostUrgentInfo.isCritical ? 'Sangat Mendesak' : 'Prioritas Utama'}
               </span>
               <span className="text-[#6B7280]">
-                {mostUrgentTask.course_code || mostUrgentTask.course_name}
+                {mostUrgentTask.course_name}
               </span>
             </div>
             <p className="text-xs font-semibold text-[#111827] line-clamp-1 mt-1">
@@ -277,7 +277,7 @@ export default function KpiCards({
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#EAECF0] text-[11px] font-medium text-[#374151] max-w-full"
                     >
                       <span className="truncate max-w-[110px]">
-                        {course.code || course.name}
+                        {course.name}
                       </span>
                       <span
                         className={`px-1.5 py-0.2 rounded-full text-[10px] font-semibold tabular-nums ${
@@ -351,7 +351,7 @@ export default function KpiCards({
                   <CalendarClock className="w-3 h-3 text-[#6B7280]" />
                   <span>Terbaru Kedaluwarsa</span>
                 </span>
-                <span>{latestExpired.course_code || 'Arsip'}</span>
+                <span>{latestExpired.course_name || 'Arsip'}</span>
               </div>
               <p className="text-xs font-semibold text-[#111827] line-clamp-1 mt-1">
                 {latestExpired.title}

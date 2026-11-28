@@ -11,12 +11,10 @@ export default function CourseModal({
   onNotify,
 }) {
   const [name, setName] = useState('');
-  const [code, setCode] = useState('');
   const [creating, setCreating] = useState(false);
 
   const [editingId, setEditingId] = useState(null);
   const [editName, setEditName] = useState('');
-  const [editCode, setEditCode] = useState('');
   const [savingId, setSavingId] = useState(null);
 
   const [confirmDeleteCourse, setConfirmDeleteCourse] = useState(null);
@@ -29,9 +27,8 @@ export default function CourseModal({
     if (!name.trim()) return;
     setCreating(true);
     try {
-      await api.createCourse({ name: name.trim(), code: code.trim() || null });
+      await api.createCourse({ name: name.trim(), code: null });
       setName('');
-      setCode('');
       onNotify('Mata kuliah berhasil ditambahkan');
       await onCoursesChanged();
     } catch (err) {
@@ -44,7 +41,6 @@ export default function CourseModal({
   function startEdit(course) {
     setEditingId(course.id);
     setEditName(course.name);
-    setEditCode(course.code || '');
   }
 
   async function handleSaveEdit(courseId) {
@@ -53,7 +49,7 @@ export default function CourseModal({
     try {
       await api.updateCourse(courseId, {
         name: editName.trim(),
-        code: editCode.trim() || null,
+        code: null,
       });
       setEditingId(null);
       onNotify('Mata kuliah diperbarui');
@@ -123,14 +119,7 @@ export default function CourseModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Nama Mata Kuliah (wajib)"
-              className="sm:col-span-6 px-3.5 py-2.5 rounded-xl border border-[#EAECF0] text-sm focus:outline-none focus:border-[#165B3A] focus:ring-2 focus:ring-[#165B3A]/15"
-            />
-            <input
-              type="text"
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="Kode MK (opsional)"
-              className="sm:col-span-3 px-3.5 py-2.5 rounded-xl border border-[#EAECF0] text-sm focus:outline-none focus:border-[#165B3A] focus:ring-2 focus:ring-[#165B3A]/15"
+              className="sm:col-span-9 px-3.5 py-2.5 rounded-xl border border-[#EAECF0] text-sm focus:outline-none focus:border-[#165B3A] focus:ring-2 focus:ring-[#165B3A]/15"
             />
             <button
               type="submit"
@@ -197,14 +186,7 @@ export default function CourseModal({
                         type="text"
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
-                        className="sm:col-span-7 px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white text-sm focus:outline-none focus:border-[#165B3A]"
-                      />
-                      <input
-                        type="text"
-                        value={editCode}
-                        onChange={(e) => setEditCode(e.target.value)}
-                        placeholder="Kode MK"
-                        className="sm:col-span-3 px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white text-sm focus:outline-none focus:border-[#165B3A]"
+                        className="sm:col-span-10 px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white text-sm focus:outline-none focus:border-[#165B3A]"
                       />
                       <div className="sm:col-span-2 flex items-center justify-end gap-1">
                         <button
@@ -233,11 +215,6 @@ export default function CourseModal({
                   ) : (
                     <>
                       <div className="flex items-center gap-2.5 min-w-0">
-                        {course.code && (
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#E8F5EE] text-[#165B3A] text-xs font-semibold shrink-0">
-                            {course.code}
-                          </span>
-                        )}
                         <span className="text-sm font-medium text-[#111827] truncate">
                           {course.name}
                         </span>

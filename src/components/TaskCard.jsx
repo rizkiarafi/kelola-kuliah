@@ -76,7 +76,7 @@ export default function TaskCard({
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#E8F5EE] text-[#165B3A] text-xs font-semibold">
-              {task.course_code ? `${task.course_code} • ${task.course_name}` : task.course_name}
+              {task.course_name}
             </span>
             <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#F3F4F6] text-[#374151] text-xs font-medium">
               Minggu {task.week}

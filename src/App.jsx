@@ -226,7 +226,7 @@ export default function App() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-[28px] font-bold tracking-tight text-[#111827] leading-tight">
-                Dashboard Tugas
+                Dashboard Tugas 1IA06
               </h1>
               <p className="text-sm text-[#6B7280] mt-1">
                 Pantau jadwal &amp; deadline tugas kuliah secara real-time dalam zona waktu WIB (Asia/Jakarta).
@@ -335,7 +335,7 @@ export default function App() {
                 <option value="">Semua Mata Kuliah</option>
                 {courses.map((c) => (
                   <option key={c.id} value={String(c.id)}>
-                    {c.code ? `${c.code} • ${c.name}` : c.name}
+                    {c.name}
                   </option>
                 ))}
               </select>
