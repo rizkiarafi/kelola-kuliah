@@ -264,6 +264,10 @@ export default function App() {
             urgentCount={urgentCount}
             coursesCount={courses.length}
             expiredCount={expiredTasks.length}
+            activeTasks={activeTasks}
+            expiredTasks={expiredTasks}
+            courses={courses}
+            nowMs={nowMs}
             onSelectTab={setActiveTab}
             onOpenCoursesModal={() => setCourseModalOpen(true)}
           />
