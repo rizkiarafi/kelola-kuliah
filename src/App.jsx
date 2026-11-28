@@ -92,11 +92,12 @@ export default function App() {
 
   // 30-second background sync for real-time auto-expiry consistency with server
   useEffect(() => {
+    if (taskModalOpen || courseModalOpen || loginModalOpen) return undefined;
     const refreshTimer = setInterval(() => {
       fetchAllData({ silent: true });
     }, 30000);
     return () => clearInterval(refreshTimer);
-  }, [fetchAllData]);
+  }, [fetchAllData, taskModalOpen, courseModalOpen, loginModalOpen]);
 
   function handleLoginSuccess(token, username) {
     saveStoredAuth(token, username);

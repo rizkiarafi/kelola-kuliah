@@ -16,6 +16,7 @@ export default function TaskModal({
   onNotify,
 }) {
   const fileInputRef = useRef(null);
+  const pendingFilesRef = useRef([]);
   const [courseId, setCourseId] = useState('');
   const [title, setTitle] = useState('');
   const [week, setWeek] = useState(1);
@@ -27,7 +28,16 @@ export default function TaskModal({
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!isOpen) return;
+    pendingFilesRef.current = pendingFiles;
+  }, [pendingFiles]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      pendingFilesRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+      pendingFilesRef.current = [];
+      setPendingFiles([]);
+      return;
+    }
     if (initialTask) {
       setCourseId(String(initialTask.course_id || ''));
       setTitle(initialTask.title || '');
@@ -45,13 +55,20 @@ export default function TaskModal({
       setExistingUrls([]);
       setPendingFiles([]);
     }
-  }, [isOpen, initialTask, courses]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialTask?.id]);
+
+  useEffect(() => {
+    if (isOpen && !initialTask && !courseId && courses.length > 0) {
+      setCourseId(String(courses[0].id));
+    }
+  }, [isOpen, initialTask, courseId, courses]);
 
   useEffect(() => {
     return () => {
-      pendingFiles.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+      pendingFilesRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
     };
-  }, [pendingFiles]);
+  }, []);
 
   if (!isOpen) return null;
 
