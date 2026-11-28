@@ -1,10 +1,36 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, Loader2, Plus, UploadCloud, X } from 'lucide-react';
+import { AlertCircle, Loader2, Plus, RotateCcw, UploadCloud, X } from 'lucide-react';
 import { api } from '../utils/api';
 import { toWibDateTimeLocal } from '../utils/wibTime';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const DRAFT_STORAGE_KEY = 'kelola_kuliah_task_draft_v1';
+
+function readDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(draft) {
+  try {
+    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearDraft() {
+  try {
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export default function TaskModal({
   isOpen,
@@ -17,6 +43,10 @@ export default function TaskModal({
 }) {
   const fileInputRef = useRef(null);
   const pendingFilesRef = useRef([]);
+  const wasOpenRef = useRef(false);
+  const activeSessionKeyRef = useRef(null);
+  const skipNextDraftSaveRef = useRef(false);
+
   const [courseId, setCourseId] = useState('');
   const [title, setTitle] = useState('');
   const [week, setWeek] = useState(1);
@@ -31,13 +61,25 @@ export default function TaskModal({
     pendingFilesRef.current = pendingFiles;
   }, [pendingFiles]);
 
+  // Strict open-transition & session guard: never reset form while already open on the same task
   useEffect(() => {
     if (!isOpen) {
+      wasOpenRef.current = false;
+      activeSessionKeyRef.current = null;
       pendingFilesRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
       pendingFilesRef.current = [];
       setPendingFiles([]);
       return;
     }
+
+    const sessionKey = initialTask ? `edit-${initialTask.id}` : 'new';
+    const shouldInitialize = !wasOpenRef.current || activeSessionKeyRef.current !== sessionKey;
+    if (!shouldInitialize) return;
+
+    wasOpenRef.current = true;
+    activeSessionKeyRef.current = sessionKey;
+    skipNextDraftSaveRef.current = true;
+
     if (initialTask) {
       setCourseId(String(initialTask.course_id || ''));
       setTitle(initialTask.title || '');
@@ -47,22 +89,46 @@ export default function TaskModal({
       setExistingUrls(Array.isArray(initialTask.image_urls) ? initialTask.image_urls : []);
       setPendingFiles([]);
     } else {
-      setCourseId(courses[0]?.id ? String(courses[0].id) : '');
-      setTitle('');
-      setWeek(1);
-      setDeadline('');
-      setDescription('');
+      const draft = readDraft();
+      const defaultCourseId = courses[0]?.id ? String(courses[0].id) : '';
+      const validDraftCourse =
+        draft?.courseId && courses.some((c) => String(c.id) === String(draft.courseId))
+          ? String(draft.courseId)
+          : defaultCourseId;
+
+      setCourseId(validDraftCourse);
+      setTitle(draft?.title || '');
+      setWeek(draft?.week ? Number(draft.week) : 1);
+      setDeadline(draft?.deadline || '');
+      setDescription(draft?.description || '');
       setExistingUrls([]);
       setPendingFiles([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialTask?.id]);
 
+  // Set default courseId only if it's still empty after courses load
   useEffect(() => {
     if (isOpen && !initialTask && !courseId && courses.length > 0) {
       setCourseId(String(courses[0].id));
     }
   }, [isOpen, initialTask, courseId, courses]);
+
+  // Auto-save draft to localStorage while adding a new task
+  useEffect(() => {
+    if (!isOpen || initialTask || activeSessionKeyRef.current !== 'new') return;
+    if (skipNextDraftSaveRef.current) {
+      skipNextDraftSaveRef.current = false;
+      return;
+    }
+    writeDraft({
+      courseId,
+      title,
+      week,
+      deadline,
+      description,
+    });
+  }, [isOpen, initialTask, courseId, title, week, deadline, description]);
 
   useEffect(() => {
     return () => {
@@ -71,6 +137,20 @@ export default function TaskModal({
   }, []);
 
   if (!isOpen) return null;
+
+  function handleResetForm() {
+    clearDraft();
+    pendingFilesRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+    pendingFilesRef.current = [];
+    setCourseId(courses[0]?.id ? String(courses[0].id) : '');
+    setTitle('');
+    setWeek(1);
+    setDeadline('');
+    setDescription('');
+    setExistingUrls([]);
+    setPendingFiles([]);
+    onNotify('Form tugas dikosongkan');
+  }
 
   function handleSelectFiles(fileList) {
     const valid = [];
@@ -140,6 +220,7 @@ export default function TaskModal({
         onNotify('Tugas berhasil diperbarui');
       } else {
         await api.createTask(payload);
+        clearDraft();
         onNotify('Tugas berhasil ditambahkan');
       }
       await onSaved();
@@ -151,15 +232,11 @@ export default function TaskModal({
     }
   }
 
+  const hasDraftInput = Boolean(title || deadline || description || pendingFiles.length > 0);
+
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-2xl bg-white rounded-3xl p-6 border border-[#EAECF0] shadow-2xl max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="w-full max-w-2xl bg-white rounded-3xl p-6 border border-[#EAECF0] shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-4 border-b border-[#EAECF0]">
           <div>
             <h2 className="text-lg font-semibold text-[#111827]">
@@ -377,22 +454,37 @@ export default function TaskModal({
           </div>
 
           {/* Actions */}
-          <div className="pt-3 border-t border-[#EAECF0] flex items-center justify-end gap-2.5">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2.5 rounded-full border border-[#EAECF0] bg-white text-sm font-medium text-[#374151] hover:bg-[#F9FAFB]"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={submitting || courses.length === 0}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold transition-colors shadow-sm"
-            >
-              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              <span>{initialTask ? 'Simpan Perubahan' : 'Simpan Tugas'}</span>
-            </button>
+          <div className="pt-3 border-t border-[#EAECF0] flex items-center justify-between gap-2.5 flex-wrap">
+            <div>
+              {!initialTask && hasDraftInput && (
+                <button
+                  type="button"
+                  onClick={handleResetForm}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#EAECF0] bg-white text-xs font-medium text-[#6B7280] hover:text-[#B91C1C] hover:border-[#FECACA]"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset Form</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5 ml-auto">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2.5 rounded-full border border-[#EAECF0] bg-white text-sm font-medium text-[#374151] hover:bg-[#F9FAFB]"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || courses.length === 0}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold transition-colors shadow-sm"
+              >
+                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>{initialTask ? 'Simpan Perubahan' : 'Simpan Tugas'}</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>

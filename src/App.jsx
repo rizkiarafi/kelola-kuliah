@@ -82,13 +82,14 @@ export default function App() {
     fetchAllData();
   }, [fetchAllData]);
 
-  // 1-second WIB clock & live countdown tick
+  // 1-second WIB clock & live countdown tick (paused while modals are open so inputs never re-render)
   useEffect(() => {
+    if (taskModalOpen || courseModalOpen || loginModalOpen) return undefined;
     const timer = setInterval(() => {
       setNowMs(Date.now());
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [taskModalOpen, courseModalOpen, loginModalOpen]);
 
   // 30-second background sync for real-time auto-expiry consistency with server
   useEffect(() => {
