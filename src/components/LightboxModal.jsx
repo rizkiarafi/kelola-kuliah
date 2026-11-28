@@ -23,7 +23,7 @@ export default function LightboxModal({ images, currentIndex, onChangeIndex, onC
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-4"
+      className="animate-overlay-fade fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex flex-col items-center justify-center p-4"
       onClick={onClose}
     >
       {/* Top Toolbar */}
@@ -49,7 +49,7 @@ export default function LightboxModal({ images, currentIndex, onChangeIndex, onC
         <button
           type="button"
           onClick={onClose}
-          className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
+          className="btn-press p-2 rounded-full bg-white/10 hover:bg-white/20 text-white"
           aria-label="Tutup lightbox"
         >
           <X className="w-5 h-5" />
@@ -65,7 +65,7 @@ export default function LightboxModal({ images, currentIndex, onChangeIndex, onC
           <button
             type="button"
             onClick={() => onChangeIndex((currentIndex - 1 + images.length) % images.length)}
-            className="absolute left-2 sm:left-4 z-10 p-2.5 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/15 transition-colors"
+            className="btn-press absolute left-2 sm:left-4 z-10 p-2.5 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/15"
             aria-label="Gambar sebelumnya"
           >
             <ChevronLeft className="w-6 h-6" />
@@ -73,16 +73,17 @@ export default function LightboxModal({ images, currentIndex, onChangeIndex, onC
         )}
 
         <img
+          key={currentUrl}
           src={currentUrl}
           alt={`Lampiran tugas ${currentIndex + 1}`}
-          className="max-h-[82vh] max-w-[90vw] object-contain rounded-xl shadow-2xl"
+          className="animate-modal-pop max-h-[82vh] max-w-[90vw] object-contain rounded-xl shadow-2xl"
         />
 
         {images.length > 1 && (
           <button
             type="button"
             onClick={() => onChangeIndex((currentIndex + 1) % images.length)}
-            className="absolute right-2 sm:right-4 z-10 p-2.5 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/15 transition-colors"
+            className="btn-press absolute right-2 sm:right-4 z-10 p-2.5 rounded-full bg-black/60 hover:bg-black/80 text-white border border-white/15"
             aria-label="Gambar berikutnya"
           >
             <ChevronRight className="w-6 h-6" />

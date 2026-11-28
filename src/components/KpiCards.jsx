@@ -62,15 +62,16 @@ export default function KpiCards({
       <button
         type="button"
         onClick={() => onSelectTab('active')}
-        className="text-left hero-gradient rounded-[22px] p-5 text-white flex flex-col justify-between min-h-[218px] shadow-sm hover:opacity-95 transition-all"
+        style={{ animationDelay: '0ms' }}
+        className="group bento-card-hover animate-fade-in-up text-left hero-gradient rounded-[22px] p-5 text-white flex flex-col justify-between min-h-[218px] shadow-sm hover:opacity-95"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="text-sm font-semibold text-white">Tugas Aktif</span>
             <p className="text-xs text-emerald-100/75 mt-0.5">Jadwal pengerjaan berjalan</p>
           </div>
-          <span className="w-9 h-9 rounded-full bg-white text-[#165B3A] flex items-center justify-center shrink-0 shadow-sm">
-            <ArrowUpRight className="w-4 h-4" />
+          <span className="w-9 h-9 rounded-full bg-white text-[#165B3A] flex items-center justify-center shrink-0 shadow-sm group-hover:scale-110 transition-transform duration-300">
+            <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-300" />
           </span>
         </div>
 
@@ -138,7 +139,8 @@ export default function KpiCards({
       <button
         type="button"
         onClick={() => onSelectTab('active')}
-        className="text-left bg-white rounded-[22px] border border-[#EAECF0] p-5 flex flex-col justify-between min-h-[218px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-[#D0D5DD] hover:shadow-[0_6px_16px_rgba(16,24,40,0.06)] transition-all"
+        style={{ animationDelay: '70ms' }}
+        className="group bento-card-hover animate-fade-in-up text-left bg-white rounded-[22px] border border-[#EAECF0] p-5 flex flex-col justify-between min-h-[218px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-[#D0D5DD]"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -146,7 +148,7 @@ export default function KpiCards({
             <p className="text-xs text-[#6B7280] mt-0.5">Prioritas tenggat waktu dekat</p>
           </div>
           <span
-            className={`w-9 h-9 rounded-full border flex items-center justify-center shrink-0 ${
+            className={`w-9 h-9 rounded-full border flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300 ${
               urgentCount > 0
                 ? 'border-[#FDE68A] bg-[#FEF3C7]/60 text-[#B45309]'
                 : 'border-[#EAECF0] bg-white text-[#165B3A]'
@@ -242,14 +244,15 @@ export default function KpiCards({
       <button
         type="button"
         onClick={onOpenCoursesModal}
-        className="text-left bg-white rounded-[22px] border border-[#EAECF0] p-5 flex flex-col justify-between min-h-[218px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-[#D0D5DD] hover:shadow-[0_6px_16px_rgba(16,24,40,0.06)] transition-all"
+        style={{ animationDelay: '140ms' }}
+        className="group bento-card-hover animate-fade-in-up text-left bg-white rounded-[22px] border border-[#EAECF0] p-5 flex flex-col justify-between min-h-[218px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-[#D0D5DD]"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="text-sm font-semibold text-[#111827]">Total Mata Kuliah</span>
             <p className="text-xs text-[#6B7280] mt-0.5">Distribusi beban tugas kuliah</p>
           </div>
-          <span className="w-9 h-9 rounded-full border border-[#EAECF0] bg-[#E8F5EE]/50 text-[#165B3A] flex items-center justify-center shrink-0">
+          <span className="w-9 h-9 rounded-full border border-[#EAECF0] bg-[#E8F5EE]/50 text-[#165B3A] flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300">
             <BookOpen className="w-4 h-4" />
           </span>
         </div>
@@ -308,14 +311,15 @@ export default function KpiCards({
       <button
         type="button"
         onClick={() => onSelectTab('expired')}
-        className="text-left bg-white bg-hatched rounded-[22px] border border-[#EAECF0] p-5 flex flex-col justify-between min-h-[218px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-[#D0D5DD] hover:shadow-[0_6px_16px_rgba(16,24,40,0.06)] transition-all"
+        style={{ animationDelay: '210ms' }}
+        className="group bento-card-hover animate-fade-in-up text-left bg-white bg-hatched rounded-[22px] border border-[#EAECF0] p-5 flex flex-col justify-between min-h-[218px] shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-[#D0D5DD]"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="text-sm font-semibold text-[#111827]">Tugas Expired</span>
             <p className="text-xs text-[#6B7280] mt-0.5">Arsip lewat tenggat waktu WIB</p>
           </div>
-          <span className="w-9 h-9 rounded-full border border-[#EAECF0] bg-white text-[#4B5563] flex items-center justify-center shrink-0">
+          <span className="w-9 h-9 rounded-full border border-[#EAECF0] bg-white text-[#4B5563] flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300">
             <History className="w-4 h-4" />
           </span>
         </div>

@@ -73,7 +73,7 @@ export default function Sidebar({
                 onSelectTab('active');
                 onCloseMobile();
               }}
-              className={`relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+              className={`relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium hover:translate-x-1 transition-all duration-200 ${
                 activeTab === 'active'
                   ? 'bg-[#E8F5EE] text-[#165B3A] font-semibold'
                   : 'text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]'
@@ -103,7 +103,7 @@ export default function Sidebar({
                 onSelectTab('expired');
                 onCloseMobile();
               }}
-              className={`relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+              className={`relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium hover:translate-x-1 transition-all duration-200 ${
                 activeTab === 'expired'
                   ? 'bg-[#E8F5EE] text-[#165B3A] font-semibold'
                   : 'text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]'
@@ -133,7 +133,7 @@ export default function Sidebar({
                 onOpenCoursesModal();
                 onCloseMobile();
               }}
-              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] transition-colors"
+              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] hover:translate-x-1 transition-all duration-200"
             >
               <span className="flex items-center gap-2.5">
                 <BookOpen className="w-4 h-4" />
@@ -263,10 +263,10 @@ export default function Sidebar({
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
           <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+            className="animate-overlay-fade fixed inset-0 bg-black/50 backdrop-blur-sm"
             onClick={onCloseMobile}
           />
-          <div className="relative z-10 h-full shadow-2xl">{content}</div>
+          <div className="animate-drawer-slide relative z-10 h-full shadow-2xl">{content}</div>
         </div>
       )}
     </>

@@ -39,7 +39,7 @@ export default function TopBar({
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="lg:hidden p-2 rounded-full bg-white border border-[#EAECF0] text-[#111827] hover:bg-[#F3F4F6] transition-colors"
+            className="btn-press lg:hidden p-2 rounded-full bg-white border border-[#EAECF0] text-[#111827] hover:bg-[#F3F4F6]"
             aria-label="Buka menu navigasi"
           >
             <Menu className="w-5 h-5" />
@@ -89,7 +89,7 @@ export default function TopBar({
               <button
                 type="button"
                 onClick={onLogout}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#EAECF0] text-xs font-semibold text-[#B91C1C] hover:bg-[#FEE2E2]/50 hover:border-[#FECACA] transition-colors"
+                className="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#EAECF0] text-xs font-semibold text-[#B91C1C] hover:bg-[#FEE2E2]/50 hover:border-[#FECACA]"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Logout</span>
@@ -104,7 +104,7 @@ export default function TopBar({
               <button
                 type="button"
                 onClick={onOpenLogin}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#165B3A] text-white text-xs font-semibold hover:bg-[#124B30] transition-colors shadow-sm"
+                className="btn-press inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#165B3A] text-white text-xs font-semibold hover:bg-[#124B30] shadow-sm"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Login Admin</span>

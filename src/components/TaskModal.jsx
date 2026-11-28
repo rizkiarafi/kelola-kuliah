@@ -235,8 +235,8 @@ export default function TaskModal({
   const hasDraftInput = Boolean(title || deadline || description || pendingFiles.length > 0);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-2xl bg-white rounded-3xl p-6 border border-[#EAECF0] shadow-2xl max-h-[90vh] overflow-y-auto">
+    <div className="animate-overlay-fade fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="animate-modal-pop w-full max-w-2xl bg-white rounded-3xl p-6 border border-[#EAECF0] shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-4 border-b border-[#EAECF0]">
           <div>
             <h2 className="text-lg font-semibold text-[#111827]">
@@ -460,7 +460,7 @@ export default function TaskModal({
                 <button
                   type="button"
                   onClick={handleResetForm}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#EAECF0] bg-white text-xs font-medium text-[#6B7280] hover:text-[#B91C1C] hover:border-[#FECACA]"
+                  className="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#EAECF0] bg-white text-xs font-medium text-[#6B7280] hover:text-[#B91C1C] hover:border-[#FECACA]"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Reset Form</span>
@@ -472,14 +472,14 @@ export default function TaskModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-full border border-[#EAECF0] bg-white text-sm font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                className="btn-press px-4 py-2.5 rounded-full border border-[#EAECF0] bg-white text-sm font-medium text-[#374151] hover:bg-[#F9FAFB]"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={submitting || courses.length === 0}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold transition-colors shadow-sm"
+                className="btn-press inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold shadow-sm"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>{initialTask ? 'Simpan Perubahan' : 'Simpan Tugas'}</span>

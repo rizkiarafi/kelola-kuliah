@@ -29,11 +29,11 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+      className="animate-overlay-fade fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-white rounded-3xl p-7 sm:p-8 border border-[#EAECF0] shadow-2xl relative"
+        className="animate-modal-pop w-full max-w-md bg-white rounded-3xl p-7 sm:p-8 border border-[#EAECF0] shadow-2xl relative"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -104,7 +104,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-full py-2.5 px-5 bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold transition-colors shadow-sm"
+            className="btn-press w-full inline-flex items-center justify-center gap-2 rounded-full py-2.5 px-5 bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold shadow-sm"
           >
             {loading ? (
               <>

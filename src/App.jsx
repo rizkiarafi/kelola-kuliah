@@ -227,7 +227,7 @@ export default function App() {
 
         <main className="flex-1 p-4 md:p-6 lg:p-8 w-full space-y-6">
           {/* Page Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="animate-fade-in-up flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-[28px] font-bold tracking-tight text-[#111827] leading-tight">
                 Dashboard Tugas 1IA06
@@ -245,7 +245,7 @@ export default function App() {
                     setEditingTask(null);
                     setTaskModalOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#165B3A] hover:bg-[#124B30] text-white text-sm font-semibold transition-colors shadow-sm"
+                  className="btn-press inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#165B3A] hover:bg-[#124B30] text-white text-sm font-semibold shadow-sm"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Tambah Tugas</span>
@@ -253,7 +253,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setCourseModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white border border-[#EAECF0] hover:border-[#D0D5DD] text-[#111827] text-sm font-semibold transition-colors"
+                  className="btn-press inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white border border-[#EAECF0] hover:border-[#D0D5DD] text-[#111827] text-sm font-semibold"
                 >
                   <BookOpen className="w-4 h-4 text-[#165B3A]" />
                   <span>Kelola Mata Kuliah</span>
@@ -283,9 +283,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('active')}
-                className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold transition-colors ${
+                className={`btn-press inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold ${
                   activeTab === 'active'
-                    ? 'bg-[#165B3A] text-white'
+                    ? 'bg-[#165B3A] text-white shadow-sm'
                     : 'text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
@@ -304,9 +304,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveTab('expired')}
-                className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold transition-colors ${
+                className={`btn-press inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold ${
                   activeTab === 'expired'
-                    ? 'bg-[#111827] text-white'
+                    ? 'bg-[#111827] text-white shadow-sm'
                     : 'text-[#6B7280] hover:text-[#111827]'
                 }`}
               >
@@ -390,7 +390,7 @@ export default function App() {
               ))}
             </div>
           ) : filteredTasks.length === 0 ? (
-            <div className="bg-white rounded-[22px] border border-[#EAECF0] p-10 text-center flex flex-col items-center justify-center">
+            <div className="animate-fade-in-up bg-white rounded-[22px] border border-[#EAECF0] p-10 text-center flex flex-col items-center justify-center">
               <div className="w-14 h-14 rounded-full bg-[#E8F5EE] text-[#165B3A] flex items-center justify-center mb-3">
                 <CheckCircle2 className="w-7 h-7" />
               </div>
@@ -428,10 +428,11 @@ export default function App() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 md:gap-5">
-              {filteredTasks.map((task) => (
+              {filteredTasks.map((task, idx) => (
                 <TaskCard
                   key={task.id}
                   task={task}
+                  index={idx}
                   nowMs={nowMs}
                   isAdmin={isAdmin}
                   onEdit={(item) => {
@@ -450,11 +451,11 @@ export default function App() {
       {/* Delete Task Confirmation Modal */}
       {confirmDeleteTask && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="animate-overlay-fade fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setConfirmDeleteTask(null)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-3xl p-6 border border-[#EAECF0] shadow-2xl"
+            className="animate-modal-pop w-full max-w-md bg-white rounded-3xl p-6 border border-[#EAECF0] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-lg font-semibold text-[#111827]">Hapus Tugas?</h3>
@@ -465,7 +466,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setConfirmDeleteTask(null)}
-                className="px-4 py-2 rounded-full border border-[#EAECF0] text-sm font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                className="btn-press px-4 py-2 rounded-full border border-[#EAECF0] text-sm font-medium text-[#374151] hover:bg-[#F9FAFB]"
               >
                 Batal
               </button>
@@ -473,7 +474,7 @@ export default function App() {
                 type="button"
                 disabled={deletingTask}
                 onClick={handleConfirmDeleteTask}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#B91C1C] hover:bg-[#991B1B] disabled:opacity-60 text-white text-sm font-semibold"
+                className="btn-press inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#B91C1C] hover:bg-[#991B1B] disabled:opacity-60 text-white text-sm font-semibold"
               >
                 {deletingTask && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>Ya, Hapus</span>

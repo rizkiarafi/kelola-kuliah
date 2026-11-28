@@ -77,11 +77,11 @@ export default function CourseModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+      className="animate-overlay-fade fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-white rounded-3xl p-6 border border-[#EAECF0] shadow-2xl max-h-[88vh] flex flex-col"
+        className="animate-modal-pop w-full max-w-2xl bg-white rounded-3xl p-6 border border-[#EAECF0] shadow-2xl max-h-[88vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -124,7 +124,7 @@ export default function CourseModal({
             <button
               type="submit"
               disabled={creating}
-              className="sm:col-span-3 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold transition-colors"
+              className="btn-press sm:col-span-3 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold"
             >
               {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
               <span>Tambah</span>
@@ -134,7 +134,7 @@ export default function CourseModal({
 
         {/* Delete Confirmation Banner */}
         {confirmDeleteCourse && (
-          <div className="mt-4 p-4 rounded-2xl bg-[#FEE2E2] border border-[#FECACA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="animate-fade-in-up mt-4 p-4 rounded-2xl bg-[#FEE2E2] border border-[#FECACA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="text-xs text-[#991B1B]">
               <p className="font-semibold">
                 Hapus mata kuliah &ldquo;{confirmDeleteCourse.name}&rdquo;?

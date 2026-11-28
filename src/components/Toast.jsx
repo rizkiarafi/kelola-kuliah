@@ -11,7 +11,7 @@ export default function Toast({ toasts, onDismiss }) {
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-center gap-3 rounded-2xl px-4 py-3 shadow-lg border transition-all ${
+            className={`animate-toast-in pointer-events-auto flex items-center gap-3 rounded-2xl px-4 py-3 shadow-lg border transition-all ${
               isError
                 ? 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
                 : 'bg-[#0E3B26] border-[#165B3A] text-white'

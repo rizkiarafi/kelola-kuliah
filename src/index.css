@@ -28,3 +28,116 @@
   background-color: #0b291b;
   background-image: radial-gradient(circle at 85% 15%, rgba(34, 139, 84, 0.38), transparent 60%);
 }
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes overlayFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes drawerSlideIn {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-overlay-fade {
+  animation: overlayFadeIn 220ms ease-out both;
+}
+
+.animate-modal-pop {
+  animation: modalPopIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-drawer-slide {
+  animation: drawerSlideIn 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-toast-in {
+  animation: toastSlideIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.bento-card-hover {
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease-out,
+    opacity 220ms ease-out;
+}
+
+.bento-card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px -8px rgba(14, 59, 38, 0.12), 0 4px 10px -4px rgba(16, 24, 40, 0.06);
+}
+
+.btn-press {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 200ms ease-out,
+    border-color 200ms ease-out,
+    color 200ms ease-out,
+    box-shadow 200ms ease-out;
+}
+
+.btn-press:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up,
+  .animate-overlay-fade,
+  .animate-modal-pop,
+  .animate-drawer-slide,
+  .animate-toast-in {
+    animation: none !important;
+  }
+
+  .bento-card-hover,
+  .bento-card-hover:hover,
+  .btn-press,
+  .btn-press:active {
+    transition: none !important;
+    transform: none !important;
+  }
+}

@@ -26,6 +26,7 @@ function renderDescriptionWithLinks(text) {
 
 export default function TaskCard({
   task,
+  index = 0,
   nowMs,
   isAdmin,
   onEdit,
@@ -67,7 +68,8 @@ export default function TaskCard({
 
   return (
     <article
-      className={`rounded-[20px] border border-[#EAECF0] p-5 flex flex-col justify-between shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-[#D0D5DD] hover:shadow-[0_6px_16px_rgba(16,24,40,0.06)] transition-all duration-200 ${
+      style={{ animationDelay: `${Math.min(index * 55, 330)}ms` }}
+      className={`group bento-card-hover animate-fade-in-up rounded-[20px] border border-[#EAECF0] p-5 flex flex-col justify-between shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-[#D0D5DD] ${
         countdown.isExpired ? 'bg-white bg-hatched' : 'bg-white'
       }`}
     >
@@ -90,7 +92,7 @@ export default function TaskCard({
                 <button
                   type="button"
                   onClick={() => onEdit(task)}
-                  className="p-1.5 rounded-full text-[#6B7280] hover:text-[#165B3A] hover:bg-[#E8F5EE] transition-colors"
+                  className="btn-press p-1.5 rounded-full text-[#6B7280] hover:text-[#165B3A] hover:bg-[#E8F5EE]"
                   title="Edit tugas"
                   aria-label="Edit tugas"
                 >
@@ -99,7 +101,7 @@ export default function TaskCard({
                 <button
                   type="button"
                   onClick={() => onRequestDelete(task)}
-                  className="p-1.5 rounded-full text-[#6B7280] hover:text-[#B91C1C] hover:bg-[#FEE2E2] transition-colors"
+                  className="btn-press p-1.5 rounded-full text-[#6B7280] hover:text-[#B91C1C] hover:bg-[#FEE2E2]"
                   title="Hapus tugas"
                   aria-label="Hapus tugas"
                 >
@@ -111,7 +113,7 @@ export default function TaskCard({
         </div>
 
         {/* Body */}
-        <h3 className="text-base font-semibold text-[#111827] mt-3 leading-snug">
+        <h3 className="text-base font-semibold text-[#111827] group-hover:text-[#165B3A] transition-colors duration-200 mt-3 leading-snug">
           {task.title}
         </h3>
 
@@ -137,7 +139,7 @@ export default function TaskCard({
                   <img
                     src={url}
                     alt={`Lampiran ${task.title} ${idx + 1}`}
-                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-200"
+                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
                     loading="lazy"
                   />
                   {showExtraOverlay ? (
