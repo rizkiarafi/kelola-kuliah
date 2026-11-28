@@ -178,3 +178,8 @@ pyrightconfig.json
 # Local docs
 DESIGN.md
 PRD.md
+
+# Node & Vercel
+node_modules/
+.vercel/
+package-lock.json

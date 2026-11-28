@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: #f5f6f7;
+    color: #111827;
+  }
+}
+
+.bg-hatched {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 6px,
+    rgba(0, 0, 0, 0.03) 6px,
+    rgba(0, 0, 0, 0.03) 12px
+  );
+}
+
+.hero-gradient {
+  background: linear-gradient(135deg, #0f4229 0%, #165b3a 55%, #238653 100%);
+}
+
+.dark-wib-widget {
+  background-color: #0b291b;
+  background-image: radial-gradient(circle at 85% 15%, rgba(34, 139, 84, 0.38), transparent 60%);
+}
