@@ -29,6 +29,7 @@ async function request(path, options = {}) {
   }
 
   const res = await fetch(`/api${path}`, {
+    cache: 'no-store',
     ...options,
     headers,
   });

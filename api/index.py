@@ -177,15 +177,24 @@ def _delete_storage_urls(urls: list[str]) -> None:
     paths = [p for p in (_extract_storage_object_path(u) for u in urls) if p]
     if not paths:
         return
+    headers = {
+        "apikey": SUPABASE_KEY,
+        "Authorization": f"Bearer {SUPABASE_KEY}",
+    }
     try:
-        with httpx.Client(timeout=10.0) as client:
+        with httpx.Client(timeout=15.0) as client:
+            # Batch delete endpoint supported by Supabase Storage API
+            client.request(
+                "DELETE",
+                f"{SUPABASE_URL}/storage/v1/object/{STORAGE_BUCKET}",
+                headers={**headers, "Content-Type": "application/json"},
+                json={"prefixes": paths},
+            )
+            # Also issue per-object delete as fallback
             for obj_path in paths:
                 client.delete(
                     f"{SUPABASE_URL}/storage/v1/object/{STORAGE_BUCKET}/{obj_path}",
-                    headers={
-                        "apikey": SUPABASE_KEY,
-                        "Authorization": f"Bearer {SUPABASE_KEY}",
-                    },
+                    headers=headers,
                 )
     except Exception:
         pass
@@ -340,8 +349,8 @@ class DatabaseAdapter:
             finally:
                 db.close()
 
-        _rest_request("DELETE", "tasks", params={"course_id": f"eq.{course_id}"})
-        _rest_request("DELETE", "courses", params={"id": f"eq.{course_id}"})
+        _rest_request("DELETE", "tasks", params={"course_id": f"eq.{course_id}"}, prefer="return=representation")
+        _rest_request("DELETE", "courses", params={"id": f"eq.{course_id}"}, prefer="return=representation")
 
     @staticmethod
     def list_raw_tasks(course_id: Optional[int] = None, week: Optional[int] = None) -> list[dict[str, Any]]:
@@ -481,7 +490,7 @@ class DatabaseAdapter:
                 return
             finally:
                 db.close()
-        _rest_request("DELETE", "tasks", params={"id": f"eq.{task_id}"})
+        _rest_request("DELETE", "tasks", params={"id": f"eq.{task_id}"}, prefer="return=representation")
 
 
 def enrich_task(task: dict[str, Any], courses_by_id: dict[int, dict[str, Any]], current_wib: datetime) -> dict[str, Any]:
@@ -551,6 +560,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_no_cache_headers(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
 
 router = APIRouter()
 

@@ -116,11 +116,13 @@ export default function App() {
 
   async function handleConfirmDeleteTask() {
     if (!confirmDeleteTask) return;
+    const deletedId = confirmDeleteTask.id;
     setDeletingTask(true);
     try {
-      await api.deleteTask(confirmDeleteTask.id);
+      await api.deleteTask(deletedId);
+      setTasks((prev) => prev.filter((t) => t.id !== deletedId));
       setConfirmDeleteTask(null);
-      notify('Tugas berhasil dihapus');
+      notify('Tugas berhasil dihapus dari database');
       await fetchAllData({ silent: true });
     } catch (err) {
       notify(err.message || 'Gagal menghapus tugas', 'error');
