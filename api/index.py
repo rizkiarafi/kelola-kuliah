@@ -35,6 +35,7 @@ PJ_USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{3,50}$")
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+BACKEND_RPC_SECRET = os.getenv("BACKEND_RPC_SECRET", "").strip()
 STORAGE_BUCKET = "task-images"
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 ALLOWED_IMAGE_TYPES = {
@@ -409,7 +410,14 @@ class DatabaseAdapter:
             finally:
                 db.close()
 
-        _rest_request("DELETE", "pj_accounts", params={"course_id": f"eq.{course_id}"}, prefer="return=representation")
+        if BACKEND_RPC_SECRET:
+            _rest_request(
+                "POST",
+                "rpc/pj_rpc_delete_by_course",
+                json_body={"p_secret": BACKEND_RPC_SECRET, "p_course_id": course_id},
+            )
+        else:
+            _rest_request("DELETE", "pj_accounts", params={"course_id": f"eq.{course_id}"}, prefer="return=representation")
         _rest_request("DELETE", "tasks", params={"course_id": f"eq.{course_id}"}, prefer="return=representation")
         _rest_request("DELETE", "courses", params={"id": f"eq.{course_id}"}, prefer="return=representation")
 
@@ -445,6 +453,8 @@ class DatabaseAdapter:
                 ]
             finally:
                 db.close()
+        if BACKEND_RPC_SECRET:
+            return _rest_request("POST", "rpc/pj_rpc_list", json_body={"p_secret": BACKEND_RPC_SECRET}) or []
         return (
             _rest_request(
                 "GET",
@@ -471,6 +481,16 @@ class DatabaseAdapter:
                 }
             finally:
                 db.close()
+        if BACKEND_RPC_SECRET:
+            rows = (
+                _rest_request(
+                    "POST",
+                    "rpc/pj_rpc_get",
+                    json_body={"p_secret": BACKEND_RPC_SECRET, "p_id": pj_id},
+                )
+                or []
+            )
+            return rows[0] if rows else None
         rows = (
             _rest_request(
                 "GET",
@@ -502,6 +522,16 @@ class DatabaseAdapter:
                 }
             finally:
                 db.close()
+        if BACKEND_RPC_SECRET:
+            rows = (
+                _rest_request(
+                    "POST",
+                    "rpc/pj_rpc_get_by_username",
+                    json_body={"p_secret": BACKEND_RPC_SECRET, "p_username": clean},
+                )
+                or []
+            )
+            return rows[0] if rows else None
         rows = (
             _rest_request(
                 "GET",
@@ -545,6 +575,26 @@ class DatabaseAdapter:
                 }
             finally:
                 db.close()
+
+        if BACKEND_RPC_SECRET:
+            try:
+                rows = _rest_request(
+                    "POST",
+                    "rpc/pj_rpc_create",
+                    json_body={
+                        "p_secret": BACKEND_RPC_SECRET,
+                        "p_course_id": course_id,
+                        "p_username": username,
+                        "p_password_hash": password_hash,
+                        "p_full_name": clean_full_name,
+                    },
+                )
+            except HTTPException as exc:
+                msg = str(exc.detail or "").lower()
+                if "duplicate" in msg or "23505" in msg or "unique" in msg:
+                    raise HTTPException(status_code=400, detail="Username sudah digunakan")
+                raise
+            return DatabaseAdapter._serialize_pj_public(rows[0])
 
         existing = _rest_request("GET", "pj_accounts", params={"username": f"eq.{username}", "select": "id"}) or []
         if existing:
@@ -601,6 +651,32 @@ class DatabaseAdapter:
             finally:
                 db.close()
 
+        if BACKEND_RPC_SECRET:
+            try:
+                rows = (
+                    _rest_request(
+                        "POST",
+                        "rpc/pj_rpc_update",
+                        json_body={
+                            "p_secret": BACKEND_RPC_SECRET,
+                            "p_id": pj_id,
+                            "p_course_id": course_id,
+                            "p_username": username,
+                            "p_full_name": clean_full_name,
+                            "p_password_hash": password_hash,
+                        },
+                    )
+                    or []
+                )
+            except HTTPException as exc:
+                msg = str(exc.detail or "").lower()
+                if "duplicate" in msg or "23505" in msg or "unique" in msg:
+                    raise HTTPException(status_code=400, detail="Username sudah digunakan")
+                raise
+            if not rows:
+                raise HTTPException(status_code=404, detail="Akun PJ tidak ditemukan")
+            return DatabaseAdapter._serialize_pj_public(rows[0])
+
         existing = DatabaseAdapter.get_pj_account(pj_id)
         if not existing:
             raise HTTPException(status_code=404, detail="Akun PJ tidak ditemukan")
@@ -643,6 +719,15 @@ class DatabaseAdapter:
                 return
             finally:
                 db.close()
+        if BACKEND_RPC_SECRET:
+            deleted = _rest_request(
+                "POST",
+                "rpc/pj_rpc_delete",
+                json_body={"p_secret": BACKEND_RPC_SECRET, "p_id": pj_id},
+            )
+            if not deleted:
+                raise HTTPException(status_code=404, detail="Akun PJ tidak ditemukan")
+            return
         existing = DatabaseAdapter.get_pj_account(pj_id)
         if not existing:
             raise HTTPException(status_code=404, detail="Akun PJ tidak ditemukan")
