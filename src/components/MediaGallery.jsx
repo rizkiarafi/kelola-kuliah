@@ -451,7 +451,7 @@ export default function MediaGallery({
                 {/* Dominant Photo Stage */}
                 <button
                   type="button"
-                  onClick={() => onOpenLightbox(item.taskImages, item.imageIndex)}
+                  onClick={() => onOpenLightbox(item.taskImages, item.imageIndex, item.task.title)}
                   className="relative block w-full aspect-[4/3] min-h-[220px] sm:min-h-[250px] bg-[#E8F0EB] overflow-hidden text-left border-b border-[#D4DFD8]"
                   aria-label={`Perbesar foto ${item.imageIndex + 1} dari tugas ${item.task.title}`}
                 >

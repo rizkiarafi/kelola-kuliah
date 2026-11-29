@@ -50,7 +50,7 @@ export default function App() {
   const [confirmDeleteTask, setConfirmDeleteTask] = useState(null);
   const [deletingTask, setDeletingTask] = useState(false);
 
-  const [lightboxState, setLightboxState] = useState({ images: [], index: 0 });
+  const [lightboxState, setLightboxState] = useState({ images: [], index: 0, title: '' });
   const [toasts, setToasts] = useState([]);
 
   const deleteDialogRef = useRef(null);
@@ -329,7 +329,7 @@ export default function App() {
                 setTaskModalOpen(true);
               }}
               onBackToDashboard={() => setActiveTab('active')}
-              onOpenLightbox={(images, index) => setLightboxState({ images, index })}
+              onOpenLightbox={(images, index, title = '') => setLightboxState({ images, index, title })}
             />
           ) : (
             <>
@@ -689,7 +689,7 @@ export default function App() {
                           setTaskModalOpen(true);
                         }}
                         onRequestDelete={(item) => setConfirmDeleteTask(item)}
-                        onOpenLightbox={(images, index) => setLightboxState({ images, index })}
+                        onOpenLightbox={(images, index, title = '') => setLightboxState({ images, index, title })}
                       />
                     ))}
                   </div>
@@ -753,8 +753,9 @@ export default function App() {
       <LightboxModal
         images={lightboxState.images}
         currentIndex={lightboxState.index}
+        title={lightboxState.title}
         onChangeIndex={(index) => setLightboxState((prev) => ({ ...prev, index }))}
-        onClose={() => setLightboxState({ images: [], index: 0 })}
+        onClose={() => setLightboxState({ images: [], index: 0, title: '' })}
       />
 
       {/* Admin Login Modal */}

@@ -138,7 +138,7 @@ export default function TaskCard({
                 <button
                   key={`${url}-${idx}`}
                   type="button"
-                  onClick={() => onOpenLightbox(images, idx)}
+                  onClick={() => onOpenLightbox(images, idx, task.title)}
                   className="btn-press group/thumb relative h-20 w-24 rounded-lg overflow-hidden border border-[#D4DFD8] bg-[#EBF5EF] shrink-0"
                   aria-label={`Perbesar lampiran ${idx + 1} dari ${images.length} untuk ${task.title}`}
                 >

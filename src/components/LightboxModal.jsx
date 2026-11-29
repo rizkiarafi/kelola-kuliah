@@ -1,9 +1,45 @@
-import React, { useEffect, useRef } from 'react';
-import { ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Download, ExternalLink, Loader2, X } from 'lucide-react';
 import useDialogA11y from '../hooks/useDialogA11y';
 
-export default function LightboxModal({ images, currentIndex, onChangeIndex, onClose }) {
+const MIME_EXT_MAP = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/svg+xml': 'svg',
+};
+
+function buildDownloadFilename(url, title, index, mimeType = '') {
+  const slug = String(title || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 50);
+  const baseName = slug || 'lampiran-tugas';
+
+  const normalizedMime = String(mimeType || '').split(';')[0].trim().toLowerCase();
+  let ext = MIME_EXT_MAP[normalizedMime] || '';
+
+  if (!ext && url) {
+    try {
+      const pathname = new URL(url, window.location.href).pathname;
+      const match = pathname.match(/\.([a-z0-9]{2,5})$/i);
+      if (match) {
+        ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+      }
+    } catch {
+      // ignore invalid URL parsing
+    }
+  }
+
+  return `${baseName}-${index + 1}.${ext || 'jpg'}`;
+}
+
+export default function LightboxModal({ images, currentIndex, title = '', onChangeIndex, onClose }) {
   const dialogRef = useRef(null);
+  const [isDownloading, setIsDownloading] = useState(false);
   const hasImages = Boolean(images && images.length > 0);
 
   useDialogA11y({ isOpen: hasImages, onClose, containerRef: dialogRef });
@@ -26,6 +62,51 @@ export default function LightboxModal({ images, currentIndex, onChangeIndex, onC
 
   const currentUrl = images[currentIndex] || images[0];
 
+  async function handleDownload() {
+    if (isDownloading || !currentUrl) return;
+    setIsDownloading(true);
+
+    try {
+      const response = await fetch(currentUrl);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const blob = await response.blob();
+      const filename = buildDownloadFilename(currentUrl, title, currentIndex, blob.type);
+      const blobUrl = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    } catch {
+      const filename = buildDownloadFilename(currentUrl, title, currentIndex);
+      let fallbackHref = currentUrl;
+      try {
+        const parsed = new URL(currentUrl, window.location.href);
+        parsed.searchParams.set('download', filename);
+        fallbackHref = parsed.toString();
+      } catch {
+        const sep = currentUrl.includes('?') ? '&' : '?';
+        fallbackHref = `${currentUrl}${sep}download=${encodeURIComponent(filename)}`;
+      }
+
+      const link = document.createElement('a');
+      link.href = fallbackHref;
+      link.download = filename;
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } finally {
+      setIsDownloading(false);
+    }
+  }
+
   return (
     <div
       ref={dialogRef}
@@ -45,6 +126,20 @@ export default function LightboxModal({ images, currentIndex, onChangeIndex, onC
           <span className="px-3 py-1.5 rounded-md bg-white/15 text-xs font-mono font-medium">
             {currentIndex + 1} / {images.length}
           </span>
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={isDownloading}
+            aria-label="Download gambar ini"
+            className="focus-ring-light btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#15803D] hover:bg-[#166534] disabled:opacity-70 text-xs font-semibold text-white transition-colors"
+          >
+            {isDownloading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Download className="w-3.5 h-3.5" aria-hidden="true" />
+            )}
+            <span>{isDownloading ? 'Mengunduh...' : 'Download'}</span>
+          </button>
           <a
             href={currentUrl}
             target="_blank"
