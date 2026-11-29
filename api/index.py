@@ -1,5 +1,7 @@
+import base64
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -46,6 +48,41 @@ ALLOWED_IMAGE_TYPES = {
 }
 
 Base = declarative_base()
+
+
+def _is_supabase_jwt(key: str) -> bool:
+    return bool(key and key.count(".") == 2)
+
+
+def _is_supabase_service_key(key: str) -> bool:
+    if not key:
+        return False
+    if key.startswith("sb_secret_"):
+        return True
+    if _is_supabase_jwt(key):
+        try:
+            payload_b64 = key.split(".")[1]
+            padding = "=" * (-len(payload_b64) % 4)
+            payload = json.loads(base64.urlsafe_b64decode(payload_b64 + padding).decode("utf-8"))
+            return payload.get("role") == "service_role"
+        except Exception:
+            return False
+    return False
+
+
+def _use_pj_rpc() -> bool:
+    return bool(BACKEND_RPC_SECRET) and not _is_supabase_service_key(SUPABASE_KEY)
+
+
+def _supabase_auth_headers(extra: Optional[dict[str, str]] = None) -> dict[str, str]:
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        raise HTTPException(status_code=500, detail="Konfigurasi Supabase belum lengkap")
+    headers: dict[str, str] = {"apikey": SUPABASE_KEY}
+    if _is_supabase_jwt(SUPABASE_KEY):
+        headers["Authorization"] = f"Bearer {SUPABASE_KEY}"
+    if extra:
+        headers.update(extra)
+    return headers
 
 
 def _hash_password(password: str) -> str:
@@ -157,16 +194,10 @@ def _ensure_sqlalchemy() -> bool:
 
 
 def _supabase_headers(prefer: Optional[str] = None) -> dict[str, str]:
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        raise HTTPException(status_code=500, detail="Konfigurasi Supabase belum lengkap")
-    headers = {
-        "apikey": SUPABASE_KEY,
-        "Authorization": f"Bearer {SUPABASE_KEY}",
-        "Content-Type": "application/json",
-    }
+    extra: dict[str, str] = {"Content-Type": "application/json"}
     if prefer:
-        headers["Prefer"] = prefer
-    return headers
+        extra["Prefer"] = prefer
+    return _supabase_auth_headers(extra)
 
 
 def _rest_request(
@@ -237,10 +268,7 @@ def _delete_storage_urls(urls: list[str]) -> None:
     paths = [p for p in (_extract_storage_object_path(u) for u in urls) if p]
     if not paths:
         return
-    headers = {
-        "apikey": SUPABASE_KEY,
-        "Authorization": f"Bearer {SUPABASE_KEY}",
-    }
+    headers = _supabase_auth_headers()
     try:
         with httpx.Client(timeout=15.0) as client:
             # Batch delete endpoint supported by Supabase Storage API
@@ -410,7 +438,7 @@ class DatabaseAdapter:
             finally:
                 db.close()
 
-        if BACKEND_RPC_SECRET:
+        if _use_pj_rpc():
             _rest_request(
                 "POST",
                 "rpc/pj_rpc_delete_by_course",
@@ -453,13 +481,17 @@ class DatabaseAdapter:
                 ]
             finally:
                 db.close()
-        if BACKEND_RPC_SECRET:
+        if _use_pj_rpc():
             return _rest_request("POST", "rpc/pj_rpc_list", json_body={"p_secret": BACKEND_RPC_SECRET}) or []
         return (
             _rest_request(
                 "GET",
                 "pj_accounts",
-                params={"select": "id,course_id,username,full_name,created_at", "order": "created_at.desc,id.desc"},
+                params={
+                    "is_active": "eq.true",
+                    "select": "id,course_id,username,full_name,created_at",
+                    "order": "created_at.desc,id.desc",
+                },
             )
             or []
         )
@@ -481,7 +513,7 @@ class DatabaseAdapter:
                 }
             finally:
                 db.close()
-        if BACKEND_RPC_SECRET:
+        if _use_pj_rpc():
             rows = (
                 _rest_request(
                     "POST",
@@ -495,7 +527,11 @@ class DatabaseAdapter:
             _rest_request(
                 "GET",
                 "pj_accounts",
-                params={"id": f"eq.{pj_id}", "select": "id,course_id,username,full_name,created_at"},
+                params={
+                    "id": f"eq.{pj_id}",
+                    "is_active": "eq.true",
+                    "select": "id,course_id,username,full_name,created_at",
+                },
             )
             or []
         )
@@ -522,7 +558,7 @@ class DatabaseAdapter:
                 }
             finally:
                 db.close()
-        if BACKEND_RPC_SECRET:
+        if _use_pj_rpc():
             rows = (
                 _rest_request(
                     "POST",
@@ -536,7 +572,7 @@ class DatabaseAdapter:
             _rest_request(
                 "GET",
                 "pj_accounts",
-                params={"username": f"eq.{clean}", "select": "*"},
+                params={"username": f"eq.{clean}", "is_active": "eq.true", "select": "*"},
             )
             or []
         )
@@ -576,7 +612,7 @@ class DatabaseAdapter:
             finally:
                 db.close()
 
-        if BACKEND_RPC_SECRET:
+        if _use_pj_rpc():
             try:
                 rows = _rest_request(
                     "POST",
@@ -596,7 +632,14 @@ class DatabaseAdapter:
                 raise
             return DatabaseAdapter._serialize_pj_public(rows[0])
 
-        existing = _rest_request("GET", "pj_accounts", params={"username": f"eq.{username}", "select": "id"}) or []
+        existing = (
+            _rest_request(
+                "GET",
+                "pj_accounts",
+                params={"username": f"eq.{username}", "is_active": "eq.true", "select": "id"},
+            )
+            or []
+        )
         if existing:
             raise HTTPException(status_code=400, detail="Username sudah digunakan")
         rows = _rest_request(
@@ -607,6 +650,7 @@ class DatabaseAdapter:
                 "username": username,
                 "full_name": clean_full_name,
                 "password_hash": password_hash,
+                "is_active": True,
             },
             prefer="return=representation",
         )
@@ -651,7 +695,7 @@ class DatabaseAdapter:
             finally:
                 db.close()
 
-        if BACKEND_RPC_SECRET:
+        if _use_pj_rpc():
             try:
                 rows = (
                     _rest_request(
@@ -684,7 +728,7 @@ class DatabaseAdapter:
             _rest_request(
                 "GET",
                 "pj_accounts",
-                params={"username": f"eq.{username}", "id": f"neq.{pj_id}", "select": "id"},
+                params={"username": f"eq.{username}", "id": f"neq.{pj_id}", "is_active": "eq.true", "select": "id"},
             )
             or []
         )
@@ -719,7 +763,7 @@ class DatabaseAdapter:
                 return
             finally:
                 db.close()
-        if BACKEND_RPC_SECRET:
+        if _use_pj_rpc():
             deleted = _rest_request(
                 "POST",
                 "rpc/pj_rpc_delete",
@@ -1303,12 +1347,12 @@ async def _upload_single_file(upload: UploadFile) -> str:
     async with httpx.AsyncClient(timeout=30.0) as client:
         resp = await client.post(
             upload_url,
-            headers={
-                "apikey": SUPABASE_KEY,
-                "Authorization": f"Bearer {SUPABASE_KEY}",
-                "Content-Type": content_type,
-                "x-upsert": "true",
-            },
+            headers=_supabase_auth_headers(
+                {
+                    "Content-Type": content_type,
+                    "x-upsert": "true",
+                }
+            ),
             content=data,
         )
 
