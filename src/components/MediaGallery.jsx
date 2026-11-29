@@ -170,84 +170,86 @@ export default function MediaGallery({
 
       {/* Filter & Search Bar */}
       <section aria-label="Filter dan pencarian media tugas" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#3F5047] mr-0.5">
+        <div className="w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5">
+            <div className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[#3F5047] mr-0.5">
               <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Filter:</span>
             </div>
 
-            <div className="relative">
-              <label htmlFor="media-filter-course" className="sr-only">
-                Filter media berdasarkan mata kuliah
-              </label>
-              <select
-                id="media-filter-course"
-                value={selectedCourseId}
-                onChange={(e) => setSelectedCourseId(e.target.value)}
-                className="appearance-none min-h-[44px] py-2.5 pl-3.5 pr-9 rounded-lg bg-white border border-[#73867B] text-xs font-medium text-[#102118] leading-tight focus:border-[#165B3A]"
-              >
-                <option value="">Semua Mata Kuliah</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="w-4 h-4 text-[#3F5047] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-            </div>
+            <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] gap-1.5 w-full sm:w-auto sm:flex sm:items-center sm:gap-2.5">
+              <div className="relative min-w-0">
+                <label htmlFor="media-filter-course" className="sr-only">
+                  Filter media berdasarkan mata kuliah
+                </label>
+                <select
+                  id="media-filter-course"
+                  value={selectedCourseId}
+                  onChange={(e) => setSelectedCourseId(e.target.value)}
+                  className="w-full min-w-0 truncate appearance-none min-h-[44px] py-2.5 pl-2.5 pr-7 sm:pl-3.5 sm:pr-9 rounded-lg bg-white border border-[#73867B] text-xs font-medium text-[#102118] leading-tight focus:border-[#165B3A]"
+                >
+                  <option value="">Semua Mata Kuliah</option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="w-4 h-4 text-[#3F5047] absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+              </div>
 
-            <div className="relative">
-              <label htmlFor="media-filter-week" className="sr-only">
-                Filter media berdasarkan minggu perkuliahan
-              </label>
-              <select
-                id="media-filter-week"
-                value={selectedWeek}
-                onChange={(e) => setSelectedWeek(e.target.value)}
-                className="appearance-none min-h-[44px] py-2.5 pl-3.5 pr-9 rounded-lg bg-white border border-[#73867B] text-xs font-medium text-[#102118] leading-tight focus:border-[#165B3A]"
-              >
-                <option value="">Semua Minggu</option>
-                {Array.from({ length: 16 }, (_, i) => i + 1).map((w) => (
-                  <option key={w} value={String(w)}>
-                    Minggu {w}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                className="w-4 h-4 text-[#3F5047] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
-            </div>
+              <div className="relative min-w-0">
+                <label htmlFor="media-filter-week" className="sr-only">
+                  Filter media berdasarkan minggu perkuliahan
+                </label>
+                <select
+                  id="media-filter-week"
+                  value={selectedWeek}
+                  onChange={(e) => setSelectedWeek(e.target.value)}
+                  className="w-full min-w-0 truncate appearance-none min-h-[44px] py-2.5 pl-2.5 pr-7 sm:pl-3.5 sm:pr-9 rounded-lg bg-white border border-[#73867B] text-xs font-medium text-[#102118] leading-tight focus:border-[#165B3A]"
+                >
+                  <option value="">Semua Minggu</option>
+                  {Array.from({ length: 16 }, (_, i) => i + 1).map((w) => (
+                    <option key={w} value={String(w)}>
+                      Minggu {w}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="w-4 h-4 text-[#3F5047] absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+              </div>
 
-            <div className="relative">
-              <label htmlFor="media-filter-status" className="sr-only">
-                Filter media berdasarkan status tugas
-              </label>
-              <select
-                id="media-filter-status"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="appearance-none min-h-[44px] py-2.5 pl-3.5 pr-9 rounded-lg bg-white border border-[#73867B] text-xs font-medium text-[#102118] leading-tight focus:border-[#165B3A]"
-              >
-                <option value="all">Semua Status</option>
-                <option value="active">Tugas Aktif</option>
-                <option value="expired">Expired</option>
-              </select>
-              <ChevronDown
-                className="w-4 h-4 text-[#3F5047] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                aria-hidden="true"
-              />
+              <div className="relative min-w-0">
+                <label htmlFor="media-filter-status" className="sr-only">
+                  Filter media berdasarkan status tugas
+                </label>
+                <select
+                  id="media-filter-status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="w-full min-w-0 truncate appearance-none min-h-[44px] py-2.5 pl-2.5 pr-7 sm:pl-3.5 sm:pr-9 rounded-lg bg-white border border-[#73867B] text-xs font-medium text-[#102118] leading-tight focus:border-[#165B3A]"
+                >
+                  <option value="all">Semua Status</option>
+                  <option value="active">Tugas Aktif</option>
+                  <option value="expired">Expired</option>
+                </select>
+                <ChevronDown
+                  className="w-4 h-4 text-[#3F5047] absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+              </div>
             </div>
 
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-lg bg-white border border-[#73867B] hover:border-[#165B3A] text-xs font-semibold text-[#14532D] transition-colors"
+                className="self-start sm:self-auto btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-lg bg-white border border-[#73867B] hover:border-[#165B3A] text-xs font-semibold text-[#14532D] transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Reset Filter</span>

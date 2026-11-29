@@ -450,63 +450,65 @@ export default function App() {
                   </div>
 
                   {/* Filter Dropdowns */}
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#3F5047] mr-0.5">
+                  <div className="w-full sm:w-auto flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5">
+                    <div className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-[#3F5047] mr-0.5">
                       <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span className="hidden sm:inline">Filter:</span>
+                      <span>Filter:</span>
                     </div>
 
-                    <div className="relative">
-                      <label htmlFor="filter-course" className="sr-only">
-                        Filter berdasarkan mata kuliah
-                      </label>
-                      <select
-                        id="filter-course"
-                        value={selectedCourseId}
-                        onChange={(e) => setSelectedCourseId(e.target.value)}
-                        className="appearance-none min-h-[44px] py-2.5 pl-3.5 pr-9 rounded-lg bg-white border border-[#73867B] text-xs font-medium text-[#102118] leading-tight focus:border-[#165B3A]"
-                      >
-                        <option value="">Semua Mata Kuliah</option>
-                        {courses.map((c) => (
-                          <option key={c.id} value={String(c.id)}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown
-                        className="w-4 h-4 text-[#3F5047] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                        aria-hidden="true"
-                      />
-                    </div>
+                    <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-2.5">
+                      <div className="relative min-w-0">
+                        <label htmlFor="filter-course" className="sr-only">
+                          Filter berdasarkan mata kuliah
+                        </label>
+                        <select
+                          id="filter-course"
+                          value={selectedCourseId}
+                          onChange={(e) => setSelectedCourseId(e.target.value)}
+                          className="w-full min-w-0 truncate appearance-none min-h-[44px] py-2.5 pl-3 pr-8 sm:pl-3.5 sm:pr-9 rounded-lg bg-white border border-[#73867B] text-xs font-medium text-[#102118] leading-tight focus:border-[#165B3A]"
+                        >
+                          <option value="">Semua Mata Kuliah</option>
+                          {courses.map((c) => (
+                            <option key={c.id} value={String(c.id)}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className="w-4 h-4 text-[#3F5047] absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                          aria-hidden="true"
+                        />
+                      </div>
 
-                    <div className="relative">
-                      <label htmlFor="filter-week" className="sr-only">
-                        Filter berdasarkan minggu perkuliahan
-                      </label>
-                      <select
-                        id="filter-week"
-                        value={selectedWeek}
-                        onChange={(e) => setSelectedWeek(e.target.value)}
-                        className="appearance-none min-h-[44px] py-2.5 pl-3.5 pr-9 rounded-lg bg-white border border-[#73867B] text-xs font-medium text-[#102118] leading-tight focus:border-[#165B3A]"
-                      >
-                        <option value="">Semua Minggu</option>
-                        {Array.from({ length: 16 }, (_, i) => i + 1).map((w) => (
-                          <option key={w} value={String(w)}>
-                            Minggu {w}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown
-                        className="w-4 h-4 text-[#3F5047] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                        aria-hidden="true"
-                      />
+                      <div className="relative min-w-0">
+                        <label htmlFor="filter-week" className="sr-only">
+                          Filter berdasarkan minggu perkuliahan
+                        </label>
+                        <select
+                          id="filter-week"
+                          value={selectedWeek}
+                          onChange={(e) => setSelectedWeek(e.target.value)}
+                          className="w-full min-w-0 truncate appearance-none min-h-[44px] py-2.5 pl-3 pr-8 sm:pl-3.5 sm:pr-9 rounded-lg bg-white border border-[#73867B] text-xs font-medium text-[#102118] leading-tight focus:border-[#165B3A]"
+                        >
+                          <option value="">Semua Minggu</option>
+                          {Array.from({ length: 16 }, (_, i) => i + 1).map((w) => (
+                            <option key={w} value={String(w)}>
+                              Minggu {w}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className="w-4 h-4 text-[#3F5047] absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                          aria-hidden="true"
+                        />
+                      </div>
                     </div>
 
                     {hasActiveFilters && (
                       <button
                         type="button"
                         onClick={resetFilters}
-                        className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-lg bg-white border border-[#73867B] hover:border-[#165B3A] text-xs font-semibold text-[#14532D] transition-colors"
+                        className="self-start sm:self-auto btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-lg bg-white border border-[#73867B] hover:border-[#165B3A] text-xs font-semibold text-[#14532D] transition-colors"
                       >
                         <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Reset Filter</span>
