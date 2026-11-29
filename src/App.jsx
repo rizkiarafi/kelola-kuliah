@@ -8,7 +8,9 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Search,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import useDialogA11y from './hooks/useDialogA11y';
 import { api, clearStoredAuth, getStoredAuth, saveStoredAuth } from './utils/api';
@@ -53,6 +55,7 @@ export default function App() {
   const deleteDialogRef = useRef(null);
   const activeTabRef = useRef(null);
   const expiredTabRef = useRef(null);
+  const searchInputRef = useRef(null);
 
   useDialogA11y({
     isOpen: Boolean(confirmDeleteTask),
@@ -129,6 +132,26 @@ export default function App() {
     }, 30000);
     return () => clearInterval(refreshTimer);
   }, [fetchAllData, taskModalOpen, courseModalOpen, loginModalOpen]);
+
+  // Global keyboard shortcut (Ctrl/Cmd+F or '/') to focus the task search input
+  useEffect(() => {
+    function handleSearchShortcut(e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (
+        e.key === '/' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA' &&
+        document.activeElement?.tagName !== 'SELECT'
+      ) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    }
+    window.addEventListener('keydown', handleSearchShortcut);
+    return () => window.removeEventListener('keydown', handleSearchShortcut);
+  }, []);
 
   function handleLoginSuccess(token, username) {
     saveStoredAuth(token, username);
@@ -276,8 +299,6 @@ export default function App() {
         } flex flex-col min-w-0 w-full transition-[padding] duration-200`}
       >
         <TopBar
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
           isAdmin={isAdmin}
           adminUsername={auth?.username || 'admin'}
           onOpenLogin={() => setLoginModalOpen(true)}
@@ -336,136 +357,180 @@ export default function App() {
             onOpenCoursesModal={() => setCourseModalOpen(true)}
           />
 
-          {/* Filter & ARIA Tab Bar */}
-          <section
-            aria-label="Filter dan tab status tugas"
-            className="flex flex-col md:flex-row md:items-center justify-between gap-3"
-          >
-            {/* Segmented Tabs with full ARIA tablist semantics */}
-            <div
-              role="tablist"
-              aria-label="Filter status tugas"
-              className="inline-flex items-center bg-white p-1 rounded-xl border border-[#DCDCD4] self-start gap-1"
-            >
-              <button
-                ref={activeTabRef}
-                id="tab-active"
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'active'}
-                aria-controls="task-list-panel"
-                tabIndex={activeTab === 'active' ? 0 : -1}
-                onClick={() => setActiveTab('active')}
-                onKeyDown={handleTabKeyDown}
-                className={`btn-press inline-flex items-center gap-2 min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-semibold ${
-                  activeTab === 'active'
-                    ? 'bg-[#165B3A] text-white'
-                    : 'text-[#4A524D] hover:text-[#141816] hover:bg-[#F6F6F2]'
-                }`}
+          {/* Filter, ARIA Tab Bar & Search Bar */}
+          <section aria-label="Filter, tab, dan pencarian tugas" className="space-y-3">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              {/* Segmented Tabs with full ARIA tablist semantics */}
+              <div
+                role="tablist"
+                aria-label="Filter status tugas"
+                className="inline-flex items-center bg-white p-1 rounded-xl border border-[#DCDCD4] self-start gap-1"
               >
-                <span>Tugas Aktif</span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-xs font-mono tabular-nums ${
+                <button
+                  ref={activeTabRef}
+                  id="tab-active"
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'active'}
+                  aria-controls="task-list-panel"
+                  tabIndex={activeTab === 'active' ? 0 : -1}
+                  onClick={() => setActiveTab('active')}
+                  onKeyDown={handleTabKeyDown}
+                  className={`btn-press inline-flex items-center gap-2 min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-semibold ${
                     activeTab === 'active'
-                      ? 'bg-white/20 text-white'
-                      : 'bg-[#F0F0EB] text-[#374151]'
+                      ? 'bg-[#165B3A] text-white'
+                      : 'text-[#4A524D] hover:text-[#141816] hover:bg-[#F6F6F2]'
                   }`}
                 >
-                  {activeTasks.length}
-                </span>
-              </button>
+                  <span>Tugas Aktif</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-xs font-mono tabular-nums ${
+                      activeTab === 'active'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[#F0F0EB] text-[#374151]'
+                    }`}
+                  >
+                    {activeTasks.length}
+                  </span>
+                </button>
 
-              <button
-                ref={expiredTabRef}
-                id="tab-expired"
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'expired'}
-                aria-controls="task-list-panel"
-                tabIndex={activeTab === 'expired' ? 0 : -1}
-                onClick={() => setActiveTab('expired')}
-                onKeyDown={handleTabKeyDown}
-                className={`btn-press inline-flex items-center gap-2 min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-semibold ${
-                  activeTab === 'expired'
-                    ? 'bg-[#141816] text-white'
-                    : 'text-[#4A524D] hover:text-[#141816] hover:bg-[#F6F6F2]'
-                }`}
-              >
-                <span>Expired</span>
-                <span
-                  className={`px-2 py-0.5 rounded-full text-xs font-mono tabular-nums ${
+                <button
+                  ref={expiredTabRef}
+                  id="tab-expired"
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'expired'}
+                  aria-controls="task-list-panel"
+                  tabIndex={activeTab === 'expired' ? 0 : -1}
+                  onClick={() => setActiveTab('expired')}
+                  onKeyDown={handleTabKeyDown}
+                  className={`btn-press inline-flex items-center gap-2 min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-semibold ${
                     activeTab === 'expired'
-                      ? 'bg-white/20 text-white'
-                      : 'bg-[#F0F0EB] text-[#374151]'
+                      ? 'bg-[#141816] text-white'
+                      : 'text-[#4A524D] hover:text-[#141816] hover:bg-[#F6F6F2]'
                   }`}
                 >
-                  {expiredTasks.length}
-                </span>
-              </button>
+                  <span>Expired</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-xs font-mono tabular-nums ${
+                      activeTab === 'expired'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-[#F0F0EB] text-[#374151]'
+                    }`}
+                  >
+                    {expiredTasks.length}
+                  </span>
+                </button>
+              </div>
+
+              {/* Filter Dropdowns */}
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A524D] mr-0.5">
+                  <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Filter:</span>
+                </div>
+
+                <div className="relative">
+                  <label htmlFor="filter-course" className="sr-only">
+                    Filter berdasarkan mata kuliah
+                  </label>
+                  <select
+                    id="filter-course"
+                    value={selectedCourseId}
+                    onChange={(e) => setSelectedCourseId(e.target.value)}
+                    className="appearance-none min-h-[44px] py-2.5 pl-3.5 pr-9 rounded-lg bg-white border border-[#868E88] text-xs font-medium text-[#141816] leading-tight focus:border-[#165B3A]"
+                  >
+                    <option value="">Semua Mata Kuliah</option>
+                    {courses.map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="w-4 h-4 text-[#4A524D] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                </div>
+
+                <div className="relative">
+                  <label htmlFor="filter-week" className="sr-only">
+                    Filter berdasarkan minggu perkuliahan
+                  </label>
+                  <select
+                    id="filter-week"
+                    value={selectedWeek}
+                    onChange={(e) => setSelectedWeek(e.target.value)}
+                    className="appearance-none min-h-[44px] py-2.5 pl-3.5 pr-9 rounded-lg bg-white border border-[#868E88] text-xs font-medium text-[#141816] leading-tight focus:border-[#165B3A]"
+                  >
+                    <option value="">Semua Minggu</option>
+                    {Array.from({ length: 16 }, (_, i) => i + 1).map((w) => (
+                      <option key={w} value={String(w)}>
+                        Minggu {w}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="w-4 h-4 text-[#4A524D] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                </div>
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-lg bg-white border border-[#868E88] hover:border-[#165B3A] text-xs font-semibold text-[#14532D] transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Reset Filter</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            {/* Filter Dropdowns */}
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A524D] mr-0.5">
-                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Filter:</span>
-              </div>
-
-              <div className="relative">
-                <label htmlFor="filter-course" className="sr-only">
-                  Filter berdasarkan mata kuliah
+            {/* Search Bar below sorting/filter controls */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="relative flex-1 min-w-0">
+                <label htmlFor="task-search-input" className="sr-only">
+                  Cari tugas kuliah
                 </label>
-                <select
-                  id="filter-course"
-                  value={selectedCourseId}
-                  onChange={(e) => setSelectedCourseId(e.target.value)}
-                  className="appearance-none min-h-[44px] py-2.5 pl-3.5 pr-9 rounded-lg bg-white border border-[#868E88] text-xs font-medium text-[#141816] leading-tight focus:border-[#165B3A]"
-                >
-                  <option value="">Semua Mata Kuliah</option>
-                  {courses.map((c) => (
-                    <option key={c.id} value={String(c.id)}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="w-4 h-4 text-[#4A524D] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                <Search
+                  className="w-4 h-4 text-[#59635D] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
-              </div>
-
-              <div className="relative">
-                <label htmlFor="filter-week" className="sr-only">
-                  Filter berdasarkan minggu perkuliahan
-                </label>
-                <select
-                  id="filter-week"
-                  value={selectedWeek}
-                  onChange={(e) => setSelectedWeek(e.target.value)}
-                  className="appearance-none min-h-[44px] py-2.5 pl-3.5 pr-9 rounded-lg bg-white border border-[#868E88] text-xs font-medium text-[#141816] leading-tight focus:border-[#165B3A]"
-                >
-                  <option value="">Semua Minggu</option>
-                  {Array.from({ length: 16 }, (_, i) => i + 1).map((w) => (
-                    <option key={w} value={String(w)}>
-                      Minggu {w}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="w-4 h-4 text-[#4A524D] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  aria-hidden="true"
+                <input
+                  id="task-search-input"
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari judul tugas, deskripsi, atau mata kuliah..."
+                  className="w-full h-11 min-h-[44px] pl-10 pr-12 rounded-lg bg-white border border-[#868E88] text-sm text-[#141816] placeholder-[#59635D] focus:border-[#165B3A] transition-colors"
                 />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg text-[#4A524D] hover:text-[#141816] hover:bg-[#EDEDEA]"
+                    aria-label="Hapus pencarian"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-[#F0F0EB] border border-[#DCDCD4] text-xs font-mono text-[#4A524D] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  >
+                    /
+                  </span>
+                )}
               </div>
 
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-lg bg-white border border-[#868E88] hover:border-[#165B3A] text-xs font-semibold text-[#14532D] transition-colors"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Reset Filter</span>
-                </button>
+              {hasActiveFilters && !loading && !fetchError && (
+                <p className="text-xs font-medium text-[#4A524D] shrink-0 tabular-nums">
+                  Menampilkan {filteredTasks.length} tugas
+                </p>
               )}
             </div>
           </section>
