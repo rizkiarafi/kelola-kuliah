@@ -14,7 +14,7 @@ function renderDescriptionWithLinks(text) {
           href={part}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[#165B3A] underline hover:text-[#0E3B26] break-all font-medium"
+          className="text-[#14532D] underline hover:text-[#0E3B26] break-all font-medium"
         >
           {part}
         </a>
@@ -26,7 +26,6 @@ function renderDescriptionWithLinks(text) {
 
 export default function TaskCard({
   task,
-  index = 0,
   nowMs,
   isAdmin,
   onEdit,
@@ -39,37 +38,44 @@ export default function TaskCard({
   const extraCount = images.length > 3 ? images.length - 3 : 0;
 
   let statusBadge = (
-    <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#E8F5EE] text-[#165B3A] border border-[#C6E9D5] text-xs font-medium">
+    <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#E6F4EC] text-[#14532D] text-xs font-semibold">
       Aktif
     </span>
   );
 
   if (countdown.isExpired) {
     statusBadge = (
-      <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#F3F4F6] text-[#4B5563] border border-[#E5E7EB] text-xs font-medium">
+      <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#F0F0EB] text-[#374151] text-xs font-medium">
         Expired
       </span>
     );
   } else if (countdown.isCritical) {
     statusBadge = (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEE2E2] text-[#B91C1C] border border-[#FECACA] text-xs font-semibold">
-        <AlertCircle className="w-3.5 h-3.5" />
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FEE2E2] text-[#991B1B] text-xs font-semibold">
+        <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
         <span>Kritis &lt; 3j</span>
       </span>
     );
   } else if (countdown.isUrgent) {
     statusBadge = (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A] text-xs font-semibold">
-        <AlertCircle className="w-3.5 h-3.5" />
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FEF3C7] text-[#92400E] text-xs font-semibold">
+        <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
         <span>&lt; 24 Jam</span>
       </span>
     );
   }
 
+  const urgencyEdgeClass = !countdown.isExpired
+    ? countdown.isCritical
+      ? 'border-l-4 border-l-[#B91C1C]'
+      : countdown.isUrgent
+      ? 'border-l-4 border-l-[#D97706]'
+      : ''
+    : '';
+
   return (
     <article
-      style={{ animationDelay: `${Math.min(index * 55, 330)}ms` }}
-      className={`group bento-card-hover animate-fade-in-up rounded-[20px] border border-[#EAECF0] p-5 flex flex-col justify-between shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:border-[#D0D5DD] ${
+      className={`group task-card-interactive rounded-2xl border border-[#DCDCD4] p-5 flex flex-col justify-between hover:border-[#868E88] ${urgencyEdgeClass} ${
         countdown.isExpired ? 'bg-white bg-hatched' : 'bg-white'
       }`}
     >
@@ -77,10 +83,10 @@ export default function TaskCard({
         {/* Card Header */}
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#E8F5EE] text-[#165B3A] text-xs font-semibold">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#E6F4EC] text-[#14532D] text-xs font-semibold">
               {task.course_name}
             </span>
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#F3F4F6] text-[#374151] text-xs font-medium">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#F0F0EB] text-[#374151] font-mono text-xs font-medium">
               Minggu {task.week}
             </span>
           </div>
@@ -88,24 +94,24 @@ export default function TaskCard({
           <div className="flex items-center gap-1.5">
             {statusBadge}
             {isAdmin && (
-              <div className="flex items-center gap-1 ml-1">
+              <div className="flex items-center gap-1.5 ml-1">
                 <button
                   type="button"
                   onClick={() => onEdit(task)}
-                  className="btn-press p-1.5 rounded-full text-[#6B7280] hover:text-[#165B3A] hover:bg-[#E8F5EE]"
+                  className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg border border-transparent text-[#4A524D] hover:text-[#14532D] hover:bg-[#E6F4EC] hover:border-[#DCDCD4]"
                   title="Edit tugas"
-                  aria-label="Edit tugas"
+                  aria-label={`Edit tugas ${task.title}`}
                 >
-                  <Pencil className="w-4 h-4" />
+                  <Pencil className="w-4 h-4" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={() => onRequestDelete(task)}
-                  className="btn-press p-1.5 rounded-full text-[#6B7280] hover:text-[#B91C1C] hover:bg-[#FEE2E2]"
+                  className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg border border-transparent text-[#4A524D] hover:text-[#991B1B] hover:bg-[#FEE2E2] hover:border-[#FECACA]"
                   title="Hapus tugas"
-                  aria-label="Hapus tugas"
+                  aria-label={`Hapus tugas ${task.title}`}
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -113,12 +119,12 @@ export default function TaskCard({
         </div>
 
         {/* Body */}
-        <h3 className="text-base font-semibold text-[#111827] group-hover:text-[#165B3A] transition-colors duration-200 mt-3 leading-snug">
+        <h3 className="text-base font-semibold text-[#141816] group-hover:text-[#14532D] transition-colors mt-3 leading-snug">
           {task.title}
         </h3>
 
         {task.description && (
-          <p className="text-sm text-[#4B5563] mt-1.5 whitespace-pre-line leading-relaxed">
+          <p className="text-sm text-[#4A524D] mt-1.5 whitespace-pre-line leading-relaxed">
             {renderDescriptionWithLinks(task.description)}
           </p>
         )}
@@ -133,23 +139,33 @@ export default function TaskCard({
                   key={`${url}-${idx}`}
                   type="button"
                   onClick={() => onOpenLightbox(images, idx)}
-                  className="group relative h-20 w-24 rounded-xl overflow-hidden border border-[#EAECF0] bg-[#F9FAFB] shrink-0 focus:outline-none focus:ring-2 focus:ring-[#165B3A]"
-                  aria-label={`Lihat lampiran gambar ${idx + 1}`}
+                  className="btn-press group/thumb relative h-20 w-24 rounded-lg overflow-hidden border border-[#DCDCD4] bg-[#F6F6F2] shrink-0"
+                  aria-label={`Perbesar lampiran ${idx + 1} dari ${images.length} untuk ${task.title}`}
                 >
                   <img
                     src={url}
                     alt={`Lampiran ${task.title} ${idx + 1}`}
-                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300 ease-out"
+                    width={96}
+                    height={80}
+                    className="h-full w-full object-cover group-hover/thumb:scale-105 transition-transform duration-200 ease-out"
                     loading="lazy"
                   />
                   {showExtraOverlay ? (
-                    <div className="absolute inset-0 bg-black/55 flex items-center justify-center text-white text-sm font-semibold">
+                    <div className="absolute inset-0 bg-[#0B1F15]/70 flex items-center justify-center text-white text-sm font-semibold">
                       +{extraCount}
                     </div>
                   ) : (
-                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/35 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
-                      <ZoomIn className="w-5 h-5 text-white drop-shadow" />
-                    </div>
+                    <>
+                      <div className="hidden sm:flex absolute inset-0 bg-black/0 group-hover/thumb:bg-black/40 items-center justify-center opacity-0 group-hover/thumb:opacity-100 transition-opacity">
+                        <ZoomIn className="w-5 h-5 text-white drop-shadow" aria-hidden="true" />
+                      </div>
+                      <span
+                        aria-hidden="true"
+                        className="sm:hidden absolute bottom-1 right-1 inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#0B1F15]/75 text-white"
+                      >
+                        <ZoomIn className="w-3.5 h-3.5" />
+                      </span>
+                    </>
                   )}
                 </button>
               );
@@ -159,21 +175,21 @@ export default function TaskCard({
       </div>
 
       {/* Footer: Deadline WIB & Countdown */}
-      <div className="border-t border-[#F2F4F7] pt-3 mt-4 flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 text-xs text-[#6B7280]">
-          <CalendarClock className="w-4 h-4 text-[#165B3A] shrink-0" />
+      <div className="border-t border-[#ECECE6] pt-3 mt-4 flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 text-xs text-[#4A524D]">
+          <CalendarClock className="w-4 h-4 text-[#14532D] shrink-0" aria-hidden="true" />
           <span>{formatDeadlineWib(task.deadline)}</span>
         </div>
 
         <span
           className={`font-mono text-xs font-semibold tabular-nums ${
             countdown.isExpired
-              ? 'text-[#6B7280]'
+              ? 'text-[#4A524D]'
               : countdown.isCritical
-              ? 'text-[#B91C1C]'
+              ? 'text-[#991B1B]'
               : countdown.isUrgent
-              ? 'text-[#B45309]'
-              : 'text-[#165B3A]'
+              ? 'text-[#92400E]'
+              : 'text-[#14532D]'
           }`}
         >
           {countdown.label}

@@ -1,5 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, CheckCircle2, Loader2, Plus, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  Loader2,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  SlidersHorizontal,
+} from 'lucide-react';
+import useDialogA11y from './hooks/useDialogA11y';
 import { api, clearStoredAuth, getStoredAuth, saveStoredAuth } from './utils/api';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
@@ -15,6 +26,7 @@ export default function App() {
   const [courses, setCourses] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
 
   const [activeTab, setActiveTab] = useState('active');
   const [selectedCourseId, setSelectedCourseId] = useState('');
@@ -23,6 +35,7 @@ export default function App() {
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const [auth, setAuth] = useState(() => getStoredAuth());
   const [loginModalOpen, setLoginModalOpen] = useState(
@@ -36,6 +49,17 @@ export default function App() {
 
   const [lightboxState, setLightboxState] = useState({ images: [], index: 0 });
   const [toasts, setToasts] = useState([]);
+
+  const deleteDialogRef = useRef(null);
+  const activeTabRef = useRef(null);
+  const expiredTabRef = useRef(null);
+
+  useDialogA11y({
+    isOpen: Boolean(confirmDeleteTask),
+    onClose: () => setConfirmDeleteTask(null),
+    disabled: deletingTask,
+    containerRef: deleteDialogRef,
+  });
 
   const notify = useCallback((message, type = 'success') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -51,14 +75,20 @@ export default function App() {
 
   const fetchAllData = useCallback(
     async ({ silent = false } = {}) => {
-      if (!silent) setLoading(true);
+      if (!silent) {
+        setLoading(true);
+        setFetchError('');
+      }
       try {
         const [courseList, taskList] = await Promise.all([api.getCourses(), api.getTasks()]);
         setCourses(Array.isArray(courseList) ? courseList : []);
         setTasks(Array.isArray(taskList) ? taskList : []);
+        setFetchError('');
       } catch (err) {
+        const msg = err.message || 'Gagal memuat data tugas dari server.';
         if (!silent) {
-          notify(err.message || 'Gagal memuat data tugas', 'error');
+          setFetchError(msg);
+          notify(msg, 'error');
         }
       } finally {
         if (!silent) setLoading(false);
@@ -133,10 +163,31 @@ export default function App() {
     }
   }
 
+  function handleTabKeyDown(e) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const nextTab = activeTab === 'active' ? 'expired' : 'active';
+      setActiveTab(nextTab);
+      if (nextTab === 'active') {
+        activeTabRef.current?.focus();
+      } else {
+        expiredTabRef.current?.focus();
+      }
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setActiveTab('active');
+      activeTabRef.current?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setActiveTab('expired');
+      expiredTabRef.current?.focus();
+    }
+  }
+
   const isAdmin = Boolean(auth?.token);
 
   // Split tasks in real time based on nowMs (auto-transitions to Expired without refresh)
-  const { activeTasks, expiredTasks, urgentCount, nearestTask } = useMemo(() => {
+  const { activeTasks, expiredTasks, urgentCount } = useMemo(() => {
     const active = [];
     const expired = [];
     let urgent = 0;
@@ -159,9 +210,10 @@ export default function App() {
       activeTasks: active,
       expiredTasks: expired,
       urgentCount: urgent,
-      nearestTask: active[0] || null,
     };
   }, [tasks, nowMs]);
+
+  const nearestTask = activeTasks[0] || null;
 
   const filteredTasks = useMemo(() => {
     const base = activeTab === 'active' ? activeTasks : expiredTasks;
@@ -175,9 +227,7 @@ export default function App() {
         return false;
       }
       if (q) {
-        const hay = `${task.title} ${task.description || ''} ${task.course_name || ''} ${
-          task.course_code || ''
-        }`.toLowerCase();
+        const hay = `${task.title} ${task.description || ''} ${task.course_name || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -193,7 +243,11 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F6F7] text-[#111827] flex">
+    <div className="min-h-screen bg-[#F6F6F2] text-[#141816] flex">
+      <a href="#main-content" className="skip-link">
+        Lewati ke konten utama
+      </a>
+
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -212,9 +266,15 @@ export default function App() {
         nearestTask={nearestTask}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
       />
 
-      <div className="flex-1 lg:pl-[240px] flex flex-col min-w-0 w-full">
+      <div
+        className={`flex-1 ${
+          sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[248px]'
+        } flex flex-col min-w-0 w-full transition-[padding] duration-200`}
+      >
         <TopBar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -225,15 +285,15 @@ export default function App() {
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8 w-full space-y-6">
+        <main id="main-content" tabIndex={-1} className="flex-1 p-4 md:p-6 lg:p-8 w-full space-y-6">
           {/* Page Header */}
-          <div className="animate-fade-in-up flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-[28px] font-bold tracking-tight text-[#111827] leading-tight">
+              <h1 className="page-title-fluid font-bold tracking-tight text-[#141816]">
                 Dashboard Tugas 1IA06
               </h1>
-              <p className="text-sm text-[#6B7280] mt-1">
-                Pantau jadwal &amp; deadline tugas kuliah secara real-time dalam zona waktu WIB (Asia/Jakarta).
+              <p className="text-sm text-[#4A524D] mt-1">
+                Pantau jadwal dan deadline tugas kuliah secara real-time dalam zona waktu WIB (Asia/Jakarta).
               </p>
             </div>
 
@@ -245,24 +305,24 @@ export default function App() {
                     setEditingTask(null);
                     setTaskModalOpen(true);
                   }}
-                  className="btn-press inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#165B3A] hover:bg-[#124B30] text-white text-sm font-semibold shadow-sm"
+                  className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[#165B3A] hover:bg-[#124B30] text-white text-sm font-semibold"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>Tambah Tugas</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setCourseModalOpen(true)}
-                  className="btn-press inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white border border-[#EAECF0] hover:border-[#D0D5DD] text-[#111827] text-sm font-semibold"
+                  className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-white border border-[#868E88] hover:border-[#141816] text-[#141816] text-sm font-semibold"
                 >
-                  <BookOpen className="w-4 h-4 text-[#165B3A]" />
+                  <BookOpen className="w-4 h-4 text-[#14532D]" aria-hidden="true" />
                   <span>Kelola Mata Kuliah</span>
                 </button>
               </div>
             )}
           </div>
 
-          {/* 4-Column Bento KPI Cards */}
+          {/* Asymmetric Deadline Focus Strip */}
           <KpiCards
             activeCount={activeTasks.length}
             urgentCount={urgentCount}
@@ -276,25 +336,39 @@ export default function App() {
             onOpenCoursesModal={() => setCourseModalOpen(true)}
           />
 
-          {/* Filter & Segmented Tab Bar */}
-          <section className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            {/* Segmented Pill Tabs */}
-            <div className="inline-flex items-center bg-white p-1 rounded-full border border-[#EAECF0] self-start">
+          {/* Filter & ARIA Tab Bar */}
+          <section
+            aria-label="Filter dan tab status tugas"
+            className="flex flex-col md:flex-row md:items-center justify-between gap-3"
+          >
+            {/* Segmented Tabs with full ARIA tablist semantics */}
+            <div
+              role="tablist"
+              aria-label="Filter status tugas"
+              className="inline-flex items-center bg-white p-1 rounded-xl border border-[#DCDCD4] self-start gap-1"
+            >
               <button
+                ref={activeTabRef}
+                id="tab-active"
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'active'}
+                aria-controls="task-list-panel"
+                tabIndex={activeTab === 'active' ? 0 : -1}
                 onClick={() => setActiveTab('active')}
-                className={`btn-press inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold ${
+                onKeyDown={handleTabKeyDown}
+                className={`btn-press inline-flex items-center gap-2 min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-semibold ${
                   activeTab === 'active'
-                    ? 'bg-[#165B3A] text-white shadow-sm'
-                    : 'text-[#6B7280] hover:text-[#111827]'
+                    ? 'bg-[#165B3A] text-white'
+                    : 'text-[#4A524D] hover:text-[#141816] hover:bg-[#F6F6F2]'
                 }`}
               >
                 <span>Tugas Aktif</span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-xs ${
+                  className={`px-2 py-0.5 rounded-full text-xs font-mono tabular-nums ${
                     activeTab === 'active'
                       ? 'bg-white/20 text-white'
-                      : 'bg-[#F3F4F6] text-[#4B5563]'
+                      : 'bg-[#F0F0EB] text-[#374151]'
                   }`}
                 >
                   {activeTasks.length}
@@ -302,20 +376,27 @@ export default function App() {
               </button>
 
               <button
+                ref={expiredTabRef}
+                id="tab-expired"
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'expired'}
+                aria-controls="task-list-panel"
+                tabIndex={activeTab === 'expired' ? 0 : -1}
                 onClick={() => setActiveTab('expired')}
-                className={`btn-press inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-semibold ${
+                onKeyDown={handleTabKeyDown}
+                className={`btn-press inline-flex items-center gap-2 min-h-[40px] px-3.5 py-1.5 rounded-lg text-sm font-semibold ${
                   activeTab === 'expired'
-                    ? 'bg-[#111827] text-white shadow-sm'
-                    : 'text-[#6B7280] hover:text-[#111827]'
+                    ? 'bg-[#141816] text-white'
+                    : 'text-[#4A524D] hover:text-[#141816] hover:bg-[#F6F6F2]'
                 }`}
               >
                 <span>Expired</span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-xs ${
+                  className={`px-2 py-0.5 rounded-full text-xs font-mono tabular-nums ${
                     activeTab === 'expired'
                       ? 'bg-white/20 text-white'
-                      : 'bg-[#F3F4F6] text-[#4B5563]'
+                      : 'bg-[#F0F0EB] text-[#374151]'
                   }`}
                 >
                   {expiredTasks.length}
@@ -325,148 +406,237 @@ export default function App() {
 
             {/* Filter Dropdowns */}
             <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B7280] mr-0.5">
-                <SlidersHorizontal className="w-3.5 h-3.5" />
+              <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4A524D] mr-0.5">
+                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Filter:</span>
               </div>
 
-              <select
-                value={selectedCourseId}
-                onChange={(e) => setSelectedCourseId(e.target.value)}
-                className="h-9 px-3.5 rounded-full bg-white border border-[#EAECF0] text-xs font-medium text-[#111827] focus:outline-none focus:border-[#165B3A]"
-                aria-label="Filter berdasarkan mata kuliah"
-              >
-                <option value="">Semua Mata Kuliah</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <label htmlFor="filter-course" className="sr-only">
+                  Filter berdasarkan mata kuliah
+                </label>
+                <select
+                  id="filter-course"
+                  value={selectedCourseId}
+                  onChange={(e) => setSelectedCourseId(e.target.value)}
+                  className="appearance-none min-h-[44px] py-2.5 pl-3.5 pr-9 rounded-lg bg-white border border-[#868E88] text-xs font-medium text-[#141816] leading-tight focus:border-[#165B3A]"
+                >
+                  <option value="">Semua Mata Kuliah</option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="w-4 h-4 text-[#4A524D] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+              </div>
 
-              <select
-                value={selectedWeek}
-                onChange={(e) => setSelectedWeek(e.target.value)}
-                className="h-9 px-3.5 rounded-full bg-white border border-[#EAECF0] text-xs font-medium text-[#111827] focus:outline-none focus:border-[#165B3A]"
-                aria-label="Filter berdasarkan minggu perkuliahan"
-              >
-                <option value="">Semua Minggu</option>
-                {Array.from({ length: 16 }, (_, i) => i + 1).map((w) => (
-                  <option key={w} value={String(w)}>
-                    Minggu {w}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <label htmlFor="filter-week" className="sr-only">
+                  Filter berdasarkan minggu perkuliahan
+                </label>
+                <select
+                  id="filter-week"
+                  value={selectedWeek}
+                  onChange={(e) => setSelectedWeek(e.target.value)}
+                  className="appearance-none min-h-[44px] py-2.5 pl-3.5 pr-9 rounded-lg bg-white border border-[#868E88] text-xs font-medium text-[#141816] leading-tight focus:border-[#165B3A]"
+                >
+                  <option value="">Semua Minggu</option>
+                  {Array.from({ length: 16 }, (_, i) => i + 1).map((w) => (
+                    <option key={w} value={String(w)}>
+                      Minggu {w}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="w-4 h-4 text-[#4A524D] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+              </div>
 
               {hasActiveFilters && (
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white border border-[#EAECF0] hover:border-[#165B3A] text-xs font-semibold text-[#165B3A] transition-colors"
+                  className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-lg bg-white border border-[#868E88] hover:border-[#165B3A] text-xs font-semibold text-[#14532D] transition-colors"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Reset Filter</span>
                 </button>
               )}
             </div>
           </section>
 
-          {/* Task Grid / Loading / Empty State */}
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 md:gap-5">
-              {[1, 2, 3, 4].map((skeleton) => (
+          {/* Task Tab Panel: Loading / Error / Empty / Grid */}
+          <div
+            id="task-list-panel"
+            role="tabpanel"
+            aria-labelledby={activeTab === 'active' ? 'tab-active' : 'tab-expired'}
+          >
+            {loading ? (
+              <div className="space-y-4">
                 <div
-                  key={skeleton}
-                  className="h-48 rounded-[20px] border border-[#EAECF0] bg-white p-5 space-y-3"
+                  role="status"
+                  aria-live="polite"
+                  className="inline-flex items-center gap-2 text-sm font-medium text-[#4A524D]"
                 >
-                  <div className="flex gap-2">
-                    <div className="h-6 w-36 rounded-full bg-gray-200/70 animate-pulse" />
-                    <div className="h-6 w-20 rounded-full bg-gray-200/70 animate-pulse" />
-                  </div>
-                  <div className="h-5 w-3/4 rounded-lg bg-gray-200/70 animate-pulse" />
-                  <div className="h-4 w-full rounded-lg bg-gray-200/70 animate-pulse" />
-                  <div className="h-4 w-2/3 rounded-lg bg-gray-200/70 animate-pulse" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#165B3A]" aria-hidden="true" />
+                  <span>Memuat jadwal tugas dan mata kuliah...</span>
                 </div>
-              ))}
-            </div>
-          ) : filteredTasks.length === 0 ? (
-            <div className="animate-fade-in-up bg-white rounded-[22px] border border-[#EAECF0] p-10 text-center flex flex-col items-center justify-center">
-              <div className="w-14 h-14 rounded-full bg-[#E8F5EE] text-[#165B3A] flex items-center justify-center mb-3">
-                <CheckCircle2 className="w-7 h-7" />
+                <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 md:gap-5">
+                  {[1, 2, 3, 4].map((skeleton) => (
+                    <div
+                      key={skeleton}
+                      className="h-44 rounded-2xl border border-[#DCDCD4] bg-white p-5 space-y-3"
+                    >
+                      <div className="flex gap-2">
+                        <div className="h-6 w-36 rounded-md bg-[#E5E7E2]" />
+                        <div className="h-6 w-20 rounded-md bg-[#E5E7E2]" />
+                      </div>
+                      <div className="h-5 w-3/4 rounded-md bg-[#E5E7E2]" />
+                      <div className="h-4 w-full rounded-md bg-[#E5E7E2]" />
+                      <div className="h-4 w-2/3 rounded-md bg-[#E5E7E2]" />
+                    </div>
+                  ))}
+                </div>
               </div>
-              {hasActiveFilters ? (
-                <>
-                  <h3 className="text-base font-semibold text-[#111827]">
-                    Tidak ada tugas yang cocok dengan filter
-                  </h3>
-                  <p className="text-sm text-[#6B7280] mt-1">
-                    Coba ubah mata kuliah, minggu perkuliahan, atau kata kunci pencarian.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#165B3A] text-white text-sm font-semibold hover:bg-[#124B30]"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    <span>Reset Filter</span>
-                  </button>
-                </>
-              ) : (
-                <>
-                  <h3 className="text-base font-semibold text-[#111827]">
-                    {activeTab === 'active'
-                      ? 'Semua tugas sudah selesai atau belum ada tugas aktif!'
-                      : 'Belum ada tugas yang melewati tenggat waktu.'}
-                  </h3>
-                  <p className="text-sm text-[#6B7280] mt-1">
-                    {activeTab === 'active'
-                      ? 'Nikmati waktumu atau cek tab Expired untuk melihat arsip tugas sebelumnya.'
-                      : 'Tugas yang melewati deadline WIB akan muncul secara otomatis di sini.'}
-                  </p>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 md:gap-5">
-              {filteredTasks.map((task, idx) => (
-                <TaskCard
-                  key={task.id}
-                  task={task}
-                  index={idx}
-                  nowMs={nowMs}
-                  isAdmin={isAdmin}
-                  onEdit={(item) => {
-                    setEditingTask(item);
-                    setTaskModalOpen(true);
-                  }}
-                  onRequestDelete={(item) => setConfirmDeleteTask(item)}
-                  onOpenLightbox={(images, index) => setLightboxState({ images, index })}
-                />
-              ))}
-            </div>
-          )}
+            ) : fetchError ? (
+              <div
+                role="alert"
+                className="animate-content-enter bg-[#FEF2F2] rounded-2xl border border-[#FECACA] p-8 text-center flex flex-col items-center justify-center"
+              >
+                <div className="w-12 h-12 rounded-xl bg-[#FEE2E2] text-[#991B1B] flex items-center justify-center mb-3">
+                  <AlertTriangle className="w-6 h-6" aria-hidden="true" />
+                </div>
+                <h2 className="text-base font-semibold text-[#991B1B]">
+                  Gagal memuat daftar tugas
+                </h2>
+                <p className="text-sm text-[#7F1D1D] mt-1 max-w-md">{fetchError}</p>
+                <button
+                  type="button"
+                  onClick={() => fetchAllData()}
+                  className="btn-press mt-4 inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white text-sm font-semibold"
+                >
+                  <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                  <span>Coba Muat Ulang</span>
+                </button>
+              </div>
+            ) : filteredTasks.length === 0 ? (
+              <div className="animate-content-enter bg-white rounded-2xl border border-[#DCDCD4] p-8 sm:p-10 text-center flex flex-col items-center justify-center">
+                <div className="w-12 h-12 rounded-xl bg-[#E6F4EC] text-[#14532D] flex items-center justify-center mb-3">
+                  <CheckCircle2 className="w-6 h-6" aria-hidden="true" />
+                </div>
+                {hasActiveFilters ? (
+                  <>
+                    <h2 className="text-base font-semibold text-[#141816]">
+                      Tidak ada tugas yang cocok dengan filter
+                    </h2>
+                    <p className="text-sm text-[#4A524D] mt-1">
+                      Ubah pilihan mata kuliah, minggu perkuliahan, atau kata kunci pencarian untuk melihat daftar tugas lain.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="btn-press mt-4 inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-[#165B3A] text-white text-sm font-semibold hover:bg-[#124B30]"
+                    >
+                      <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                      <span>Reset Filter</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="text-base font-semibold text-[#141816]">
+                      {activeTab === 'active'
+                        ? 'Belum ada tugas aktif saat ini.'
+                        : 'Belum ada tugas yang melewati tenggat waktu.'}
+                    </h2>
+                    <p className="text-sm text-[#4A524D] mt-1 max-w-md">
+                      {activeTab === 'active'
+                        ? 'Semua tugas yang terjadwal sudah selesai, atau cek tab Expired untuk melihat arsip tugas sebelumnya.'
+                        : 'Tugas yang melewati deadline WIB akan berpindah ke daftar ini secara otomatis.'}
+                    </p>
+                    {activeTab === 'active' && isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingTask(null);
+                          setTaskModalOpen(true);
+                        }}
+                        className="btn-press mt-4 inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[#165B3A] text-white text-sm font-semibold hover:bg-[#124B30]"
+                      >
+                        <Plus className="w-4 h-4" aria-hidden="true" />
+                        <span>Tambah Tugas</span>
+                      </button>
+                    )}
+                    {activeTab === 'active' && !isAdmin && expiredTasks.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('expired')}
+                        className="btn-press mt-4 inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-white border border-[#868E88] text-[#141816] text-sm font-semibold hover:bg-[#EDEDEA]"
+                      >
+                        <span>Lihat Arsip Expired ({expiredTasks.length})</span>
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 md:gap-5">
+                {filteredTasks.map((task) => (
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    nowMs={nowMs}
+                    isAdmin={isAdmin}
+                    onEdit={(item) => {
+                      setEditingTask(item);
+                      setTaskModalOpen(true);
+                    }}
+                    onRequestDelete={(item) => setConfirmDeleteTask(item)}
+                    onOpenLightbox={(images, index) => setLightboxState({ images, index })}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </main>
+
+        <footer className="px-4 md:px-6 lg:px-8 py-4 border-t border-[#DCDCD4] text-xs text-[#4A524D] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <span className="font-semibold text-[#141816]">TugasKu 1IA06</span>
+          <span>Seluruh tenggat waktu menggunakan zona waktu WIB (Asia/Jakarta).</span>
+        </footer>
       </div>
 
       {/* Delete Task Confirmation Modal */}
       {confirmDeleteTask && (
         <div
-          className="animate-overlay-fade fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="animate-overlay-fade fixed inset-0 z-50 bg-[#0B1F15]/60 flex items-center justify-center p-4"
           onClick={() => setConfirmDeleteTask(null)}
         >
           <div
-            className="animate-modal-pop w-full max-w-md bg-white rounded-3xl p-6 border border-[#EAECF0] shadow-2xl"
+            ref={deleteDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-task-modal-title"
+            tabIndex={-1}
+            className="animate-modal-pop w-full max-w-md bg-white rounded-2xl p-6 border border-[#DCDCD4] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-lg font-semibold text-[#111827]">Hapus Tugas?</h3>
-            <p className="text-sm text-[#6B7280] mt-1.5">
-              Tugas <span className="font-semibold text-[#111827]">&ldquo;{confirmDeleteTask.title}&rdquo;</span> beserta lampiran gambarnya akan dihapus permanen.
+            <h2 id="delete-task-modal-title" className="text-lg font-semibold text-[#141816]">
+              Hapus Tugas?
+            </h2>
+            <p className="text-sm text-[#4A524D] mt-1.5">
+              Tugas <span className="font-semibold text-[#141816]">&ldquo;{confirmDeleteTask.title}&rdquo;</span> beserta lampiran gambarnya akan dihapus permanen.
             </p>
             <div className="mt-5 flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteTask(null)}
-                className="btn-press px-4 py-2 rounded-full border border-[#EAECF0] text-sm font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                disabled={deletingTask}
+                className="btn-press min-h-[44px] px-4 py-2 rounded-lg border border-[#868E88] text-sm font-medium text-[#141816] hover:bg-[#EDEDEA]"
               >
                 Batal
               </button>
@@ -474,9 +644,9 @@ export default function App() {
                 type="button"
                 disabled={deletingTask}
                 onClick={handleConfirmDeleteTask}
-                className="btn-press inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#B91C1C] hover:bg-[#991B1B] disabled:opacity-60 text-white text-sm font-semibold"
+                className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] disabled:opacity-60 text-white text-sm font-semibold"
               >
-                {deletingTask && <Loader2 className="w-4 h-4 animate-spin" />}
+                {deletingTask && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                 <span>Ya, Hapus</span>
               </button>
             </div>

@@ -5,9 +5,71 @@
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
-    background-color: #f5f6f7;
-    color: #111827;
+    background-color: #f6f6f2;
+    color: #141816;
   }
+
+  a[href],
+  button,
+  summary,
+  select,
+  label[for],
+  label:has(> input[type='checkbox'], > input[type='radio']),
+  [role='button'],
+  [role='link'],
+  [role='tab'],
+  [role='menuitem'],
+  [role='option'],
+  [role='switch'],
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='file'],
+  input[type='submit'],
+  input[type='button'],
+  input[type='reset'],
+  input[type='range'],
+  input[type='color'] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid #165b3a;
+    outline-offset: 2px;
+  }
+}
+
+.focus-ring-light:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: fixed;
+  top: -48px;
+  left: 12px;
+  z-index: 100;
+  background-color: #0e3b26;
+  color: #ffffff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.875rem;
+  box-shadow: 0 4px 12px rgba(14, 59, 38, 0.25);
+  transition: top 150ms ease-out;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+.page-title-fluid {
+  font-size: clamp(1.375rem, 1.15rem + 1vw, 1.875rem);
+  line-height: 1.2;
 }
 
 .bg-hatched {
@@ -15,24 +77,24 @@
     45deg,
     transparent,
     transparent 6px,
-    rgba(0, 0, 0, 0.03) 6px,
-    rgba(0, 0, 0, 0.03) 12px
+    rgba(20, 24, 22, 0.035) 6px,
+    rgba(20, 24, 22, 0.035) 12px
   );
 }
 
 .hero-gradient {
-  background: linear-gradient(135deg, #0f4229 0%, #165b3a 55%, #238653 100%);
+  background: linear-gradient(135deg, #0e3b26 0%, #165b3a 100%);
 }
 
 .dark-wib-widget {
-  background-color: #0b291b;
-  background-image: radial-gradient(circle at 85% 15%, rgba(34, 139, 84, 0.38), transparent 60%);
+  background-color: #0e3b26;
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
-@keyframes fadeInUp {
+@keyframes contentEnter {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -52,7 +114,7 @@
 @keyframes modalPopIn {
   from {
     opacity: 0;
-    transform: scale(0.95) translateY(10px);
+    transform: scale(0.97) translateY(8px);
   }
   to {
     opacity: 1;
@@ -72,7 +134,7 @@
 @keyframes toastSlideIn {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(0.96);
+    transform: translateY(12px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -80,52 +142,51 @@
   }
 }
 
-.animate-fade-in-up {
-  animation: fadeInUp 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+.animate-content-enter {
+  animation: contentEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-overlay-fade {
-  animation: overlayFadeIn 220ms ease-out both;
+  animation: overlayFadeIn 180ms ease-out both;
 }
 
 .animate-modal-pop {
-  animation: modalPopIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: modalPopIn 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-drawer-slide {
-  animation: drawerSlideIn 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: drawerSlideIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-toast-in {
-  animation: toastSlideIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: toastSlideIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.bento-card-hover {
-  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 220ms ease-out,
-    opacity 220ms ease-out;
+.task-card-interactive {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease-out;
 }
 
-.bento-card-hover:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 24px -8px rgba(14, 59, 38, 0.12), 0 4px 10px -4px rgba(16, 24, 40, 0.06);
+.task-card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -6px rgba(14, 59, 38, 0.1), 0 2px 6px -2px rgba(20, 24, 22, 0.05);
 }
 
 .btn-press {
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 200ms ease-out,
-    border-color 200ms ease-out,
-    color 200ms ease-out,
-    box-shadow 200ms ease-out;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease-out,
+    border-color 180ms ease-out,
+    color 180ms ease-out,
+    box-shadow 180ms ease-out;
 }
 
-.btn-press:active {
-  transform: scale(0.97);
+.btn-press:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in-up,
+  .animate-content-enter,
   .animate-overlay-fade,
   .animate-modal-pop,
   .animate-drawer-slide,
@@ -133,10 +194,11 @@
     animation: none !important;
   }
 
-  .bento-card-hover,
-  .bento-card-hover:hover,
+  .task-card-interactive,
+  .task-card-interactive:hover,
   .btn-press,
-  .btn-press:active {
+  .btn-press:active,
+  .skip-link {
     transition: none !important;
     transform: none !important;
   }

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   BookOpen,
   CheckSquare,
@@ -7,10 +7,13 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   ShieldCheck,
   X,
 } from 'lucide-react';
+import useDialogA11y from '../hooks/useDialogA11y';
 import { formatWibClock, formatWibFullDate, getCountdownInfo } from '../utils/wibTime';
 
 export default function Sidebar({
@@ -28,73 +31,129 @@ export default function Sidebar({
   nearestTask,
   mobileOpen,
   onCloseMobile,
+  collapsed = false,
+  onToggleCollapse,
 }) {
-  const nearestCountdown = nearestTask ? getCountdownInfo(nearestTask.deadline, nowMs) : null;
+  const mobileDrawerRef = useRef(null);
+  useDialogA11y({ isOpen: mobileOpen, onClose: onCloseMobile, containerRef: mobileDrawerRef });
 
-  const content = (
-    <div className="flex flex-col h-full bg-[#FAFAFA] border-r border-[#EAECF0] w-[240px] select-none">
-      {/* Brand Logo */}
-      <div className="px-5 pt-6 pb-5 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#165B3A] text-white flex items-center justify-center shadow-sm">
-            <CheckSquare className="w-5 h-5" />
+  const nearestCountdown = nearestTask ? getCountdownInfo(nearestTask.deadline, nowMs) : null;
+  const fullClock = formatWibClock(nowMs);
+  const compactClock = fullClock.slice(0, 5);
+
+  const renderNavContent = (isCollapsedDesktop) => (
+    <div
+      className={`flex flex-col h-full bg-[#FAFAF7] border-r border-[#DCDCD4] select-none transition-[width] duration-200 ${
+        isCollapsedDesktop ? 'w-[76px]' : 'w-[248px]'
+      }`}
+    >
+      {/* Brand Logo & Collapse Control */}
+      <div
+        className={`pt-5 pb-4 flex items-center ${
+          isCollapsedDesktop ? 'justify-center px-2' : 'justify-between px-4'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-lg bg-[#165B3A] text-white flex items-center justify-center shrink-0">
+            <CheckSquare className="w-5 h-5" aria-hidden="true" />
           </div>
-          <div>
-            <div className="text-base font-bold tracking-tight text-[#111827] leading-none">
-              TugasKu
+          {!isCollapsedDesktop && (
+            <div className="min-w-0">
+              <div className="text-base font-bold tracking-tight text-[#141816] leading-none truncate">
+                TugasKu
+              </div>
+              <div className="text-xs font-medium text-[#59635D] mt-1 truncate">
+                Kelas 1IA06
+              </div>
             </div>
-            <div className="text-[11px] font-medium text-[#6B7280] mt-1">
-              KelolaKuliah
-            </div>
-          </div>
+          )}
         </div>
+
         {mobileOpen && (
           <button
             type="button"
             onClick={onCloseMobile}
-            className="lg:hidden p-1.5 rounded-full text-[#6B7280] hover:bg-[#EAECF0]"
-            aria-label="Tutup menu"
+            className="lg:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816]"
+            aria-label="Tutup menu navigasi"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
+          </button>
+        )}
+
+        {!mobileOpen && onToggleCollapse && !isCollapsedDesktop && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-expanded="true"
+            aria-label="Ringkas sidebar"
+            title="Ringkas sidebar"
+            className="hidden lg:inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816]"
+          >
+            <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
       </div>
 
+      {!mobileOpen && onToggleCollapse && isCollapsedDesktop && (
+        <div className="hidden lg:flex justify-center pb-3">
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-expanded="false"
+            aria-label="Perluas sidebar"
+            title="Perluas sidebar"
+            className="inline-flex items-center justify-center min-h-[40px] min-w-[44px] rounded-lg text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816]"
+          >
+            <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* Navigation Sections */}
-      <div className="flex-1 overflow-y-auto px-3 space-y-6">
+      <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto px-2.5 space-y-5">
         <div>
-          <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-            MENU
-          </p>
-          <nav className="space-y-1">
+          {!isCollapsedDesktop && (
+            <p className="px-3 mb-2 text-xs font-semibold tracking-wide text-[#59635D]">Menu</p>
+          )}
+          <div className="space-y-1">
             <button
               type="button"
               onClick={() => {
                 onSelectTab('active');
                 onCloseMobile();
               }}
-              className={`relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium hover:translate-x-1 transition-all duration-200 ${
+              aria-current={activeTab === 'active' ? 'page' : undefined}
+              aria-label={`Tugas Aktif (${activeCount})`}
+              title={isCollapsedDesktop ? `Tugas Aktif (${activeCount})` : undefined}
+              className={`relative w-full min-h-[44px] flex items-center ${
+                isCollapsedDesktop ? 'justify-center px-2' : 'justify-between px-3'
+              } py-2.5 rounded-xl text-sm transition-colors ${
                 activeTab === 'active'
-                  ? 'bg-[#E8F5EE] text-[#165B3A] font-semibold'
-                  : 'text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]'
+                  ? 'bg-[#E6F4EC] text-[#14532D] font-semibold'
+                  : 'text-[#4A524D] font-medium hover:bg-[#EDEDEA] hover:text-[#141816]'
               }`}
             >
               {activeTab === 'active' && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#165B3A] rounded-r-full" />
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#165B3A] rounded-r"
+                />
               )}
               <span className="flex items-center gap-2.5">
-                <LayoutDashboard className="w-4 h-4" />
-                <span>Tugas Aktif</span>
+                <LayoutDashboard className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {!isCollapsedDesktop && <span>Tugas Aktif</span>}
               </span>
-              <span
-                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                  activeTab === 'active'
-                    ? 'bg-[#0E3B26] text-white'
-                    : 'bg-[#EAECF0] text-[#4B5563]'
-                }`}
-              >
-                {activeCount}
-              </span>
+              {!isCollapsedDesktop && (
+                <span
+                  className={`text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                    activeTab === 'active'
+                      ? 'bg-[#0E3B26] text-white'
+                      : 'bg-[#E5E7E2] text-[#374151]'
+                  }`}
+                >
+                  {activeCount}
+                </span>
+              )}
             </button>
 
             <button
@@ -103,28 +162,38 @@ export default function Sidebar({
                 onSelectTab('expired');
                 onCloseMobile();
               }}
-              className={`relative w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium hover:translate-x-1 transition-all duration-200 ${
+              aria-current={activeTab === 'expired' ? 'page' : undefined}
+              aria-label={`Expired (${expiredCount})`}
+              title={isCollapsedDesktop ? `Expired (${expiredCount})` : undefined}
+              className={`relative w-full min-h-[44px] flex items-center ${
+                isCollapsedDesktop ? 'justify-center px-2' : 'justify-between px-3'
+              } py-2.5 rounded-xl text-sm transition-colors ${
                 activeTab === 'expired'
-                  ? 'bg-[#E8F5EE] text-[#165B3A] font-semibold'
-                  : 'text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]'
+                  ? 'bg-[#E6F4EC] text-[#14532D] font-semibold'
+                  : 'text-[#4A524D] font-medium hover:bg-[#EDEDEA] hover:text-[#141816]'
               }`}
             >
               {activeTab === 'expired' && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#165B3A] rounded-r-full" />
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#165B3A] rounded-r"
+                />
               )}
               <span className="flex items-center gap-2.5">
-                <History className="w-4 h-4" />
-                <span>Expired</span>
+                <History className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {!isCollapsedDesktop && <span>Expired</span>}
               </span>
-              <span
-                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                  activeTab === 'expired'
-                    ? 'bg-[#0E3B26] text-white'
-                    : 'bg-[#EAECF0] text-[#4B5563]'
-                }`}
-              >
-                {expiredCount}
-              </span>
+              {!isCollapsedDesktop && (
+                <span
+                  className={`text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                    activeTab === 'expired'
+                      ? 'bg-[#0E3B26] text-white'
+                      : 'bg-[#E5E7E2] text-[#374151]'
+                  }`}
+                >
+                  {expiredCount}
+                </span>
+              )}
             </button>
 
             <button
@@ -133,23 +202,29 @@ export default function Sidebar({
                 onOpenCoursesModal();
                 onCloseMobile();
               }}
-              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] hover:translate-x-1 transition-all duration-200"
+              aria-label={`Mata Kuliah (${coursesCount})`}
+              title={isCollapsedDesktop ? `Mata Kuliah (${coursesCount})` : undefined}
+              className={`w-full min-h-[44px] flex items-center ${
+                isCollapsedDesktop ? 'justify-center px-2' : 'justify-between px-3'
+              } py-2.5 rounded-xl text-sm font-medium text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816] transition-colors`}
             >
               <span className="flex items-center gap-2.5">
-                <BookOpen className="w-4 h-4" />
-                <span>Mata Kuliah</span>
+                <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {!isCollapsedDesktop && <span>Mata Kuliah</span>}
               </span>
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#EAECF0] text-[#4B5563]">
-                {coursesCount}
-              </span>
+              {!isCollapsedDesktop && (
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#E5E7E2] text-[#374151] tabular-nums">
+                  {coursesCount}
+                </span>
+              )}
             </button>
-          </nav>
+          </div>
         </div>
 
         <div>
-          <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-            AKSES
-          </p>
+          {!isCollapsedDesktop && (
+            <p className="px-3 mb-2 text-xs font-semibold tracking-wide text-[#59635D]">Akses</p>
+          )}
           <div className="space-y-1">
             {isAdmin ? (
               <>
@@ -159,10 +234,14 @@ export default function Sidebar({
                     onOpenTaskModal();
                     onCloseMobile();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#165B3A] bg-[#E8F5EE]/70 hover:bg-[#E8F5EE] transition-colors"
+                  aria-label="Tambah Tugas"
+                  title={isCollapsedDesktop ? 'Tambah Tugas' : undefined}
+                  className={`w-full min-h-[44px] flex items-center ${
+                    isCollapsedDesktop ? 'justify-center px-2' : 'gap-2.5 px-3'
+                  } py-2.5 rounded-xl text-sm font-semibold text-[#14532D] bg-[#E6F4EC] hover:bg-[#D4ECDF] transition-colors`}
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>Tambah Tugas</span>
+                  <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {!isCollapsedDesktop && <span>Tambah Tugas</span>}
                 </button>
                 <button
                   type="button"
@@ -170,10 +249,14 @@ export default function Sidebar({
                     onOpenCoursesModal();
                     onCloseMobile();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] transition-colors"
+                  aria-label="Kelola Mata Kuliah"
+                  title={isCollapsedDesktop ? 'Kelola Mata Kuliah' : undefined}
+                  className={`w-full min-h-[44px] flex items-center ${
+                    isCollapsedDesktop ? 'justify-center px-2' : 'gap-2.5 px-3'
+                  } py-2.5 rounded-xl text-sm font-medium text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816] transition-colors`}
                 >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Kelola Mata Kuliah</span>
+                  <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {!isCollapsedDesktop && <span>Kelola Mata Kuliah</span>}
                 </button>
                 <button
                   type="button"
@@ -181,10 +264,14 @@ export default function Sidebar({
                     onLogout();
                     onCloseMobile();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#B91C1C] hover:bg-[#FEE2E2]/60 transition-colors"
+                  aria-label="Logout Admin"
+                  title={isCollapsedDesktop ? 'Logout Admin' : undefined}
+                  className={`w-full min-h-[44px] flex items-center ${
+                    isCollapsedDesktop ? 'justify-center px-2' : 'gap-2.5 px-3'
+                  } py-2.5 rounded-xl text-sm font-medium text-[#991B1B] hover:bg-[#FEE2E2] transition-colors`}
                 >
-                  <LogOut className="w-4 h-4" />
-                  <span>Logout Admin</span>
+                  <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {!isCollapsedDesktop && <span>Logout Admin</span>}
                 </button>
               </>
             ) : (
@@ -194,60 +281,74 @@ export default function Sidebar({
                   onOpenLogin();
                   onCloseMobile();
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] transition-colors"
+                aria-label="Login Admin"
+                title={isCollapsedDesktop ? 'Login Admin' : undefined}
+                className={`w-full min-h-[44px] flex items-center ${
+                  isCollapsedDesktop ? 'justify-center px-2' : 'gap-2.5 px-3'
+                } py-2.5 rounded-xl text-sm font-medium text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816] transition-colors`}
               >
-                <LogIn className="w-4 h-4" />
-                <span>Login Admin</span>
+                <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {!isCollapsedDesktop && <span>Login Admin</span>}
               </button>
             )}
           </div>
         </div>
-      </div>
+      </nav>
 
-      {/* Dark WIB Clock & Nearest Deadline Widget */}
-      <div className="p-3.5">
-        <div className="dark-wib-widget rounded-[20px] p-4 text-white border border-white/10">
-          <div className="flex items-center justify-between text-[11px] font-medium text-emerald-200/80 mb-1.5">
-            <span className="flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-[#52B788]" />
-              <span>Waktu WIB</span>
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] text-emerald-100">
-              Asia/Jakarta
-            </span>
-          </div>
-
-          <div className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-white">
-            {formatWibClock(nowMs)}
-          </div>
-          <div className="text-[11px] text-emerald-100/75 mt-0.5">
-            {formatWibFullDate(nowMs)}
-          </div>
-
-          <div className="mt-3 pt-3 border-t border-white/10">
-            <div className="text-[10px] uppercase tracking-wider text-emerald-200/70 font-semibold">
-              Deadline Terdekat
+      {/* Solid Dark WIB Clock & Nearest Deadline Widget */}
+      <div className={isCollapsedDesktop ? 'p-2.5' : 'p-3.5'}>
+        {isCollapsedDesktop ? (
+          <div
+            className="dark-wib-widget rounded-xl py-3 px-1.5 text-center text-white"
+            title={`${fullClock} WIB | ${formatWibFullDate(nowMs)}`}
+          >
+            <div className="flex items-center justify-center gap-1 text-[10px] font-semibold text-[#D1FAE5]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#52B788]" aria-hidden="true" />
+              <span>WIB</span>
             </div>
-            {nearestTask && nearestCountdown ? (
-              <div className="mt-1">
-                <p className="text-xs font-medium text-white line-clamp-1">
-                  {nearestTask.title}
-                </p>
-                <p
-                  className={`text-[11px] font-mono mt-0.5 tabular-nums ${
-                    nearestCountdown.isUrgent ? 'text-amber-300' : 'text-[#52B788]'
-                  }`}
-                >
-                  {nearestCountdown.label}
-                </p>
-              </div>
-            ) : (
-              <p className="text-xs text-emerald-100/70 mt-1">
-                Tidak ada tugas aktif
-              </p>
-            )}
+            <div className="font-mono text-xs font-semibold tabular-nums text-white mt-1">
+              {compactClock}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="dark-wib-widget rounded-2xl p-4 text-white">
+            <div className="flex items-center justify-between text-xs font-medium text-[#D1FAE5] mb-1.5">
+              <span className="flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-[#52B788]" aria-hidden="true" />
+                <span>Waktu WIB</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/10 text-[11px] text-[#D1FAE5]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#52B788]" aria-hidden="true" />
+                <span>Asia/Jakarta</span>
+              </span>
+            </div>
+
+            <div className="font-mono text-2xl font-semibold tracking-tight tabular-nums text-white">
+              {fullClock}
+            </div>
+            <div className="text-xs text-[#D1FAE5] mt-0.5">{formatWibFullDate(nowMs)}</div>
+
+            <div className="mt-3 pt-3 border-t border-white/15">
+              <div className="text-[11px] font-semibold text-[#D1FAE5]">Deadline Terdekat</div>
+              {nearestTask && nearestCountdown ? (
+                <div className="mt-1">
+                  <p className="text-xs font-medium text-white line-clamp-1">
+                    {nearestTask.title}
+                  </p>
+                  <p
+                    className={`text-xs font-mono mt-0.5 tabular-nums ${
+                      nearestCountdown.isUrgent ? 'text-[#FDE68A]' : 'text-[#D1FAE5]'
+                    }`}
+                  >
+                    {nearestCountdown.label}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-[#D1FAE5] mt-1">Tidak ada tugas aktif</p>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -255,18 +356,26 @@ export default function Sidebar({
   return (
     <>
       {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 w-[240px]">
-        {content}
+      <aside aria-label="Sidebar navigasi" className="hidden lg:block fixed inset-y-0 left-0 z-30">
+        {renderNavContent(collapsed)}
       </aside>
 
-      {/* Mobile Slide-Over Drawer */}
+      {/* Mobile Slide-Over Sheet */}
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu navigasi"
+          className="lg:hidden fixed inset-0 z-50 flex"
+        >
           <div
-            className="animate-overlay-fade fixed inset-0 bg-black/50 backdrop-blur-sm"
+            className="animate-overlay-fade fixed inset-0 bg-[#0B1F15]/60"
             onClick={onCloseMobile}
+            aria-hidden="true"
           />
-          <div className="animate-drawer-slide relative z-10 h-full shadow-2xl">{content}</div>
+          <div ref={mobileDrawerRef} tabIndex={-1} className="animate-drawer-slide relative z-10 h-full shadow-2xl">
+            {renderNavContent(false)}
+          </div>
         </div>
       )}
     </>

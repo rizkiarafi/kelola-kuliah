@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { CheckSquare, Eye, EyeOff, Loader2, Lock, X } from 'lucide-react';
+import useDialogA11y from '../hooks/useDialogA11y';
 import { api } from '../utils/api';
 
 export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
+  const dialogRef = useRef(null);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useDialogA11y({ isOpen, onClose, disabled: loading, containerRef: dialogRef });
 
   if (!isOpen) return null;
 
@@ -29,74 +33,93 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
 
   return (
     <div
-      className="animate-overlay-fade fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+      className="animate-overlay-fade fixed inset-0 z-50 bg-[#0B1F15]/60 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="animate-modal-pop w-full max-w-md bg-white rounded-3xl p-7 sm:p-8 border border-[#EAECF0] shadow-2xl relative"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="login-modal-title"
+        tabIndex={-1}
+        className="animate-modal-pop w-full max-w-md bg-white rounded-2xl p-6 sm:p-7 border border-[#DCDCD4] shadow-2xl relative max-h-[90dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-5 right-5 p-2 rounded-full text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] transition-colors"
+          disabled={loading}
+          className="btn-press absolute top-4 right-4 inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816]"
           aria-label="Tutup modal login"
         >
-          <X className="w-5 h-5" />
+          <X className="w-5 h-5" aria-hidden="true" />
         </button>
 
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-[#165B3A] text-white flex items-center justify-center shadow-sm mb-3">
-            <CheckSquare className="w-6 h-6" />
+        <div className="flex flex-col items-center text-center mb-6 pt-1">
+          <div className="w-11 h-11 rounded-xl bg-[#165B3A] text-white flex items-center justify-center mb-3">
+            <CheckSquare className="w-5 h-5" aria-hidden="true" />
           </div>
-          <h2 className="text-xl font-bold text-[#111827]">Login Admin</h2>
-          <p className="text-sm text-[#6B7280] mt-1">
+          <h2 id="login-modal-title" className="text-xl font-bold text-[#141816]">
+            Login Admin
+          </h2>
+          <p className="text-sm text-[#4A524D] mt-1">
             Masuk untuk mengelola mata kuliah dan tugas kuliah.
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 px-4 py-3 rounded-xl bg-[#FEE2E2] border border-[#FECACA] text-xs font-medium text-[#B91C1C]">
+          <div
+            role="alert"
+            className="mb-4 px-4 py-3 rounded-xl bg-[#FEE2E2] border border-[#FECACA] text-xs font-medium text-[#991B1B]"
+          >
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#374151] mb-1.5">
+            <label htmlFor="login-username" className="block text-xs font-semibold text-[#141816] mb-1.5">
               Username
             </label>
             <input
+              id="login-username"
               type="text"
+              autoComplete="username"
               required
               autoFocus
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Masukkan username admin"
-              className="w-full px-4 py-2.5 rounded-xl border border-[#EAECF0] text-sm text-[#111827] focus:outline-none focus:border-[#165B3A] focus:ring-2 focus:ring-[#165B3A]/15"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[#868E88] text-sm text-[#141816] placeholder-[#59635D] focus:border-[#165B3A]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#374151] mb-1.5">
+            <label htmlFor="login-password" className="block text-xs font-semibold text-[#141816] mb-1.5">
               Password
             </label>
             <div className="relative">
               <input
+                id="login-password"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Masukkan password admin"
-                className="w-full pl-4 pr-11 py-2.5 rounded-xl border border-[#EAECF0] text-sm text-[#111827] focus:outline-none focus:border-[#165B3A] focus:ring-2 focus:ring-[#165B3A]/15"
+                className="w-full min-h-[44px] pl-3.5 pr-12 py-2.5 rounded-lg border border-[#868E88] text-sm text-[#141816] placeholder-[#59635D] focus:border-[#165B3A]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#6B7280] hover:text-[#111827]"
+                className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg text-[#4A524D] hover:text-[#141816] hover:bg-[#EDEDEA]"
                 aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
               >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                )}
               </button>
             </div>
           </div>
@@ -104,16 +127,16 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
           <button
             type="submit"
             disabled={loading}
-            className="btn-press w-full inline-flex items-center justify-center gap-2 rounded-full py-2.5 px-5 bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold shadow-sm"
+            className="btn-press w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-full py-2.5 px-5 bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold"
           >
             {loading ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                 <span>Memverifikasi...</span>
               </>
             ) : (
               <>
-                <Lock className="w-4 h-4" />
+                <Lock className="w-4 h-4" aria-hidden="true" />
                 <span>Masuk sebagai Admin</span>
               </>
             )}

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { BookOpen, Check, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
+import useDialogA11y from '../hooks/useDialogA11y';
 import { api } from '../utils/api';
 
 export default function CourseModal({
@@ -10,6 +11,7 @@ export default function CourseModal({
   onCoursesChanged,
   onNotify,
 }) {
+  const dialogRef = useRef(null);
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -19,6 +21,9 @@ export default function CourseModal({
 
   const [confirmDeleteCourse, setConfirmDeleteCourse] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+
+  const isBusy = creating || Boolean(savingId) || Boolean(deletingId);
+  useDialogA11y({ isOpen, onClose, disabled: isBusy, containerRef: dialogRef });
 
   if (!isOpen) return null;
 
@@ -77,24 +82,29 @@ export default function CourseModal({
 
   return (
     <div
-      className="animate-overlay-fade fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+      className="animate-overlay-fade fixed inset-0 z-50 bg-[#0B1F15]/60 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="animate-modal-pop w-full max-w-2xl bg-white rounded-3xl p-6 border border-[#EAECF0] shadow-2xl max-h-[88vh] flex flex-col"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="course-modal-title"
+        tabIndex={-1}
+        className="animate-modal-pop w-full max-w-2xl bg-white rounded-2xl p-6 pb-8 border border-[#DCDCD4] shadow-2xl max-h-[88dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#EAECF0]">
+        <div className="flex items-center justify-between pb-4 border-b border-[#DCDCD4]">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#E8F5EE] text-[#165B3A] flex items-center justify-center">
-              <BookOpen className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-lg bg-[#E6F4EC] text-[#14532D] flex items-center justify-center shrink-0">
+              <BookOpen className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-[#111827]">
+              <h2 id="course-modal-title" className="text-lg font-semibold text-[#141816]">
                 {isAdmin ? 'Kelola Mata Kuliah' : 'Daftar Mata Kuliah'}
               </h2>
-              <p className="text-xs text-[#6B7280]">
+              <p className="text-xs text-[#4A524D]">
                 Total {courses.length} mata kuliah terdaftar
               </p>
             </div>
@@ -103,30 +113,41 @@ export default function CourseModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] transition-colors"
+            disabled={isBusy}
+            className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816]"
             aria-label="Tutup modal mata kuliah"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Admin Quick Add Form */}
         {isAdmin && (
           <form onSubmit={handleAddCourse} className="mt-4 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Nama Mata Kuliah (wajib)"
-              className="sm:col-span-9 px-3.5 py-2.5 rounded-xl border border-[#EAECF0] text-sm focus:outline-none focus:border-[#165B3A] focus:ring-2 focus:ring-[#165B3A]/15"
-            />
+            <div className="sm:col-span-9">
+              <label htmlFor="new-course-name" className="sr-only">
+                Nama mata kuliah baru
+              </label>
+              <input
+                id="new-course-name"
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Nama mata kuliah (wajib)"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-lg border border-[#868E88] text-sm text-[#141816] placeholder-[#59635D] focus:border-[#165B3A]"
+              />
+            </div>
             <button
               type="submit"
               disabled={creating}
-              className="btn-press sm:col-span-3 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold"
+              className="btn-press sm:col-span-3 inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold"
             >
-              {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+              {creating ? (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Plus className="w-4 h-4" aria-hidden="true" />
+              )}
               <span>Tambah</span>
             </button>
           </form>
@@ -134,7 +155,10 @@ export default function CourseModal({
 
         {/* Delete Confirmation Banner */}
         {confirmDeleteCourse && (
-          <div className="animate-fade-in-up mt-4 p-4 rounded-2xl bg-[#FEE2E2] border border-[#FECACA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div
+            role="alert"
+            className="animate-content-enter mt-4 p-4 rounded-xl bg-[#FEE2E2] border border-[#FECACA] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
             <div className="text-xs text-[#991B1B]">
               <p className="font-semibold">
                 Hapus mata kuliah &ldquo;{confirmDeleteCourse.name}&rdquo;?
@@ -147,7 +171,7 @@ export default function CourseModal({
               <button
                 type="button"
                 onClick={() => setConfirmDeleteCourse(null)}
-                className="px-3 py-1.5 rounded-full bg-white border border-[#EAECF0] text-xs font-medium text-[#374151]"
+                className="btn-press min-h-[40px] px-3.5 py-1.5 rounded-lg bg-white border border-[#868E88] text-xs font-semibold text-[#141816] hover:bg-[#EDEDEA]"
               >
                 Batal
               </button>
@@ -155,10 +179,10 @@ export default function CourseModal({
                 type="button"
                 disabled={deletingId === confirmDeleteCourse.id}
                 onClick={() => handleDelete(confirmDeleteCourse.id)}
-                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-semibold"
+                className="btn-press inline-flex items-center gap-1 min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white text-xs font-semibold"
               >
                 {deletingId === confirmDeleteCourse.id && (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
                 )}
                 <span>Ya, Hapus</span>
               </button>
@@ -169,8 +193,15 @@ export default function CourseModal({
         {/* Course List */}
         <div className="mt-4 overflow-y-auto flex-1 space-y-2 pr-1">
           {courses.length === 0 ? (
-            <div className="py-10 text-center text-sm text-[#6B7280]">
-              Belum ada mata kuliah yang ditambahkan.
+            <div className="py-10 text-center space-y-1">
+              <p className="text-sm font-medium text-[#141816]">
+                Belum ada mata kuliah yang ditambahkan.
+              </p>
+              <p className="text-xs text-[#59635D]">
+                {isAdmin
+                  ? 'Gunakan kolom di atas untuk menambahkan mata kuliah pertama.'
+                  : 'Admin dapat menambahkan daftar mata kuliah setelah login.'}
+              </p>
             </div>
           ) : (
             courses.map((course) => {
@@ -178,65 +209,73 @@ export default function CourseModal({
               return (
                 <div
                   key={course.id}
-                  className="flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-[#EAECF0] bg-[#FAFAFA]"
+                  className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-[#DCDCD4] bg-[#FAFAF7]"
                 >
                   {isEditing ? (
                     <div className="flex-1 grid grid-cols-1 sm:grid-cols-12 gap-2">
-                      <input
-                        type="text"
-                        value={editName}
-                        onChange={(e) => setEditName(e.target.value)}
-                        className="sm:col-span-10 px-3 py-1.5 rounded-xl border border-[#D0D5DD] bg-white text-sm focus:outline-none focus:border-[#165B3A]"
-                      />
-                      <div className="sm:col-span-2 flex items-center justify-end gap-1">
+                      <div className="sm:col-span-9">
+                        <label htmlFor={`edit-course-${course.id}`} className="sr-only">
+                          Ubah nama mata kuliah {course.name}
+                        </label>
+                        <input
+                          id={`edit-course-${course.id}`}
+                          type="text"
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          className="w-full min-h-[40px] px-3 py-1.5 rounded-lg border border-[#868E88] bg-white text-sm text-[#141816] focus:border-[#165B3A]"
+                        />
+                      </div>
+                      <div className="sm:col-span-3 flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           disabled={savingId === course.id}
                           onClick={() => handleSaveEdit(course.id)}
-                          className="p-2 rounded-full bg-[#165B3A] text-white hover:bg-[#124B30]"
+                          className="btn-press inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg bg-[#165B3A] text-white hover:bg-[#124B30]"
                           title="Simpan"
+                          aria-label={`Simpan perubahan ${course.name}`}
                         >
                           {savingId === course.id ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                           ) : (
-                            <Check className="w-4 h-4" />
+                            <Check className="w-4 h-4" aria-hidden="true" />
                           )}
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="p-2 rounded-full bg-white border border-[#EAECF0] text-[#6B7280]"
+                          className="btn-press inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg bg-white border border-[#868E88] text-[#4A524D] hover:text-[#141816]"
                           title="Batal"
+                          aria-label="Batal mengubah mata kuliah"
                         >
-                          <X className="w-4 h-4" />
+                          <X className="w-4 h-4" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
                   ) : (
                     <>
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-sm font-medium text-[#111827] truncate">
+                        <span className="text-sm font-medium text-[#141816] truncate">
                           {course.name}
                         </span>
                       </div>
 
                       {isAdmin && (
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => startEdit(course)}
-                            className="p-1.5 rounded-full text-[#6B7280] hover:text-[#165B3A] hover:bg-[#E8F5EE] transition-colors"
+                            className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg text-[#4A524D] hover:text-[#14532D] hover:bg-[#E6F4EC]"
                             aria-label={`Edit ${course.name}`}
                           >
-                            <Pencil className="w-4 h-4" />
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteCourse(course)}
-                            className="p-1.5 rounded-full text-[#6B7280] hover:text-[#B91C1C] hover:bg-[#FEE2E2] transition-colors"
+                            className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg text-[#4A524D] hover:text-[#991B1B] hover:bg-[#FEE2E2]"
                             aria-label={`Hapus ${course.name}`}
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
                           </button>
                         </div>
                       )}

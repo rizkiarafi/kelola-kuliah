@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Loader2, Plus, RotateCcw, UploadCloud, X } from 'lucide-react';
+import useDialogA11y from '../hooks/useDialogA11y';
 import { api } from '../utils/api';
 import { toWibDateTimeLocal } from '../utils/wibTime';
 
@@ -41,6 +42,7 @@ export default function TaskModal({
   onSaved,
   onNotify,
 }) {
+  const dialogRef = useRef(null);
   const fileInputRef = useRef(null);
   const pendingFilesRef = useRef([]);
   const wasOpenRef = useRef(false);
@@ -56,6 +58,8 @@ export default function TaskModal({
   const [pendingFiles, setPendingFiles] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useDialogA11y({ isOpen, onClose, disabled: submitting, containerRef: dialogRef });
 
   useEffect(() => {
     pendingFilesRef.current = pendingFiles;
@@ -235,37 +239,45 @@ export default function TaskModal({
   const hasDraftInput = Boolean(title || deadline || description || pendingFiles.length > 0);
 
   return (
-    <div className="animate-overlay-fade fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="animate-modal-pop w-full max-w-2xl bg-white rounded-3xl p-6 border border-[#EAECF0] shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between pb-4 border-b border-[#EAECF0]">
+    <div className="animate-overlay-fade fixed inset-0 z-50 bg-[#0B1F15]/60 flex items-center justify-center p-4">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="task-modal-title"
+        tabIndex={-1}
+        className="animate-modal-pop w-full max-w-2xl bg-white rounded-2xl p-6 pb-8 border border-[#DCDCD4] shadow-2xl max-h-[90dvh] overflow-y-auto"
+      >
+        <div className="flex items-center justify-between pb-4 border-b border-[#DCDCD4]">
           <div>
-            <h2 className="text-lg font-semibold text-[#111827]">
+            <h2 id="task-modal-title" className="text-lg font-semibold text-[#141816]">
               {initialTask ? 'Edit Tugas Kuliah' : 'Tambah Tugas Kuliah'}
             </h2>
-            <p className="text-xs text-[#6B7280] mt-0.5">
+            <p className="text-xs text-[#4A524D] mt-0.5">
               Seluruh tenggat waktu diproses dalam zona waktu WIB (Asia/Jakarta).
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]"
+            disabled={submitting}
+            className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816]"
             aria-label="Tutup modal tugas"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {/* Course Select */}
           <div>
-            <label className="block text-xs font-semibold text-[#374151] mb-1.5">
-              Mata Kuliah <span className="text-[#B91C1C]">*</span>
+            <label htmlFor="task-course" className="block text-xs font-semibold text-[#141816] mb-1.5">
+              Mata Kuliah <span className="text-[#991B1B]">*</span>
             </label>
             {courses.length === 0 ? (
-              <div className="p-3.5 rounded-xl bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs text-[#B45309] font-medium">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+              <div className="p-3.5 rounded-xl bg-[#FEF3C7] border border-[#D97706]/50 flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2 text-xs text-[#92400E] font-medium">
+                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Belum ada mata kuliah. Tambahkan mata kuliah terlebih dahulu.</span>
                 </div>
                 <button
@@ -274,18 +286,19 @@ export default function TaskModal({
                     onClose();
                     onOpenCoursesModal();
                   }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#165B3A] text-white text-xs font-semibold shrink-0"
+                  className="btn-press inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-lg bg-[#165B3A] text-white text-xs font-semibold shrink-0 hover:bg-[#124B30]"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Tambah MK</span>
                 </button>
               </div>
             ) : (
               <select
+                id="task-course"
                 required
                 value={courseId}
                 onChange={(e) => setCourseId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAECF0] bg-white text-sm text-[#111827] focus:outline-none focus:border-[#165B3A] focus:ring-2 focus:ring-[#165B3A]/15"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[#868E88] bg-white text-sm text-[#141816] focus:border-[#165B3A]"
               >
                 <option value="" disabled>
                   Pilih Mata Kuliah
@@ -301,30 +314,32 @@ export default function TaskModal({
 
           {/* Title */}
           <div>
-            <label className="block text-xs font-semibold text-[#374151] mb-1.5">
-              Judul Tugas <span className="text-[#B91C1C]">*</span>
+            <label htmlFor="task-title" className="block text-xs font-semibold text-[#141816] mb-1.5">
+              Judul Tugas <span className="text-[#991B1B]">*</span>
             </label>
             <input
+              id="task-title"
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contoh: Laporan Praktikum Modul 3"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAECF0] text-sm text-[#111827] focus:outline-none focus:border-[#165B3A] focus:ring-2 focus:ring-[#165B3A]/15"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[#868E88] text-sm text-[#141816] placeholder-[#59635D] focus:border-[#165B3A]"
             />
           </div>
 
           {/* Week & Deadline Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-[#374151] mb-1.5">
-                Minggu Keberapa <span className="text-[#B91C1C]">*</span>
+              <label htmlFor="task-week" className="block text-xs font-semibold text-[#141816] mb-1.5">
+                Minggu Keberapa <span className="text-[#991B1B]">*</span>
               </label>
               <select
+                id="task-week"
                 required
                 value={week}
                 onChange={(e) => setWeek(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAECF0] bg-white text-sm text-[#111827] focus:outline-none focus:border-[#165B3A] focus:ring-2 focus:ring-[#165B3A]/15"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[#868E88] bg-white text-sm text-[#141816] focus:border-[#165B3A]"
               >
                 {Array.from({ length: 16 }, (_, i) => i + 1).map((w) => (
                   <option key={w} value={w}>
@@ -335,44 +350,59 @@ export default function TaskModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#374151] mb-1.5">
-                Deadline (WIB / Asia/Jakarta) <span className="text-[#B91C1C]">*</span>
+              <label htmlFor="task-deadline" className="block text-xs font-semibold text-[#141816] mb-1.5">
+                Deadline (WIB / Asia/Jakarta) <span className="text-[#991B1B]">*</span>
               </label>
               <input
+                id="task-deadline"
                 type="datetime-local"
                 required
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAECF0] text-sm text-[#111827] focus:outline-none focus:border-[#165B3A] focus:ring-2 focus:ring-[#165B3A]/15"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[#868E88] text-sm text-[#141816] focus:border-[#165B3A]"
               />
             </div>
           </div>
 
           {/* Description */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-[#374151]">
+            <div className="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+              <label htmlFor="task-description" className="block text-xs font-semibold text-[#141816]">
                 Deskripsi / Instruksi Tugas (Opsional)
               </label>
-              <span className="text-[11px] text-[#6B7280]">
+              <span className="text-xs text-[#59635D]">
                 Link (https://...) akan otomatis bisa diklik
               </span>
             </div>
             <textarea
+              id="task-description"
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Detail pengerjaan, format file, atau tautan pengumpulan (Google Classroom/Drive)..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#EAECF0] text-sm text-[#111827] focus:outline-none focus:border-[#165B3A] focus:ring-2 focus:ring-[#165B3A]/15"
+              className="w-full px-3.5 py-2.5 rounded-lg border border-[#868E88] text-sm text-[#141816] placeholder-[#59635D] focus:border-[#165B3A]"
             />
           </div>
 
-          {/* Image Upload Drag & Drop */}
+          {/* Image Upload Drag & Drop + Keyboard Accessible Button */}
           <div>
-            <label className="block text-xs font-semibold text-[#374151] mb-1.5">
+            <span id="task-upload-label" className="block text-xs font-semibold text-[#141816] mb-1.5">
               Lampiran Foto / Gambar (Opsional)
-            </label>
-            <div
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              aria-labelledby="task-upload-label"
+              onChange={(e) => {
+                handleSelectFiles(e.target.files);
+                e.target.value = '';
+              }}
+            />
+            <button
+              type="button"
               onDragOver={(e) => {
                 e.preventDefault();
                 setIsDragging(true);
@@ -384,47 +414,42 @@ export default function TaskModal({
                 handleSelectFiles(e.dataTransfer.files);
               }}
               onClick={() => fileInputRef.current?.click()}
-              className={`cursor-pointer border-2 border-dashed rounded-2xl p-5 text-center transition-colors ${
+              className={`w-full border-2 border-dashed rounded-xl p-5 text-center transition-colors ${
                 isDragging
-                  ? 'border-[#165B3A] bg-[#E8F5EE]/50'
-                  : 'border-[#D0D5DD] hover:border-[#165B3A] bg-[#FAFAFA]'
+                  ? 'border-[#165B3A] bg-[#E6F4EC]'
+                  : 'border-[#868E88] hover:border-[#165B3A] bg-[#FAFAF7]'
               }`}
             >
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-                onChange={(e) => {
-                  handleSelectFiles(e.target.files);
-                  e.target.value = '';
-                }}
-              />
-              <UploadCloud className="w-7 h-7 text-[#165B3A] mx-auto mb-2" />
-              <p className="text-sm font-medium text-[#111827]">
+              <UploadCloud className="w-7 h-7 text-[#14532D] mx-auto mb-2" aria-hidden="true" />
+              <span className="block text-sm font-medium text-[#141816]">
                 Klik atau seret foto ke sini untuk mengunggah
-              </p>
-              <p className="text-xs text-[#6B7280] mt-0.5">
+              </span>
+              <span className="block text-xs text-[#4A524D] mt-0.5">
                 Mendukung JPG, PNG, WEBP (maks. 5 MB per file, bisa beberapa foto)
-              </p>
-            </div>
+              </span>
+            </button>
 
             {(existingUrls.length > 0 || pendingFiles.length > 0) && (
               <div className="mt-3 grid grid-cols-3 sm:grid-cols-5 gap-2.5">
                 {existingUrls.map((url, idx) => (
                   <div
                     key={`${url}-${idx}`}
-                    className="relative h-20 rounded-xl overflow-hidden border border-[#EAECF0] bg-[#F9FAFB]"
+                    className="relative h-20 rounded-lg overflow-hidden border border-[#DCDCD4] bg-[#F6F6F2]"
                   >
-                    <img src={url} alt={`Lampiran ${idx + 1}`} className="w-full h-full object-cover" />
+                    <img
+                      src={url}
+                      alt={`Lampiran ${idx + 1}`}
+                      width={120}
+                      height={80}
+                      className="w-full h-full object-cover"
+                    />
                     <button
                       type="button"
                       onClick={() => removeExistingUrl(url)}
-                      className="absolute top-1 right-1 p-1 rounded-full bg-[#B91C1C] text-white hover:bg-[#991B1B] shadow"
-                      aria-label="Hapus foto"
+                      className="absolute top-1 right-1 inline-flex items-center justify-center min-h-[28px] min-w-[28px] p-1 rounded-md bg-[#B91C1C] text-white hover:bg-[#991B1B] shadow"
+                      aria-label={`Hapus lampiran ${idx + 1}`}
                     >
-                      <X className="w-3 h-3" />
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -432,20 +457,22 @@ export default function TaskModal({
                 {pendingFiles.map((item) => (
                   <div
                     key={item.id}
-                    className="relative h-20 rounded-xl overflow-hidden border border-[#52B788] bg-[#F9FAFB]"
+                    className="relative h-20 rounded-lg overflow-hidden border-2 border-[#165B3A] bg-[#F6F6F2]"
                   >
                     <img
                       src={item.previewUrl}
                       alt={item.file.name}
+                      width={120}
+                      height={80}
                       className="w-full h-full object-cover"
                     />
                     <button
                       type="button"
                       onClick={() => removePendingFile(item.id)}
-                      className="absolute top-1 right-1 p-1 rounded-full bg-[#B91C1C] text-white hover:bg-[#991B1B] shadow"
-                      aria-label="Batalkan foto"
+                      className="absolute top-1 right-1 inline-flex items-center justify-center min-h-[28px] min-w-[28px] p-1 rounded-md bg-[#B91C1C] text-white hover:bg-[#991B1B] shadow"
+                      aria-label={`Batalkan unggahan ${item.file.name}`}
                     >
-                      <X className="w-3 h-3" />
+                      <X className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -454,15 +481,15 @@ export default function TaskModal({
           </div>
 
           {/* Actions */}
-          <div className="pt-3 border-t border-[#EAECF0] flex items-center justify-between gap-2.5 flex-wrap">
+          <div className="pt-3 border-t border-[#DCDCD4] flex items-center justify-between gap-2.5 flex-wrap">
             <div>
               {!initialTask && hasDraftInput && (
                 <button
                   type="button"
                   onClick={handleResetForm}
-                  className="btn-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#EAECF0] bg-white text-xs font-medium text-[#6B7280] hover:text-[#B91C1C] hover:border-[#FECACA]"
+                  className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg border border-[#868E88] bg-white text-xs font-semibold text-[#4A524D] hover:text-[#991B1B] hover:border-[#B91C1C]"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Reset Form</span>
                 </button>
               )}
@@ -472,16 +499,16 @@ export default function TaskModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-press px-4 py-2.5 rounded-full border border-[#EAECF0] bg-white text-sm font-medium text-[#374151] hover:bg-[#F9FAFB]"
+                className="btn-press min-h-[44px] px-4 py-2 rounded-lg border border-[#868E88] bg-white text-sm font-medium text-[#141816] hover:bg-[#EDEDEA]"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={submitting || courses.length === 0}
-                className="btn-press inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold shadow-sm"
+                className="btn-press inline-flex items-center gap-2 min-h-[44px] px-5 py-2 rounded-full bg-[#165B3A] hover:bg-[#124B30] disabled:opacity-60 text-white text-sm font-semibold"
               >
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                 <span>{initialTask ? 'Simpan Perubahan' : 'Simpan Tugas'}</span>
               </button>
             </div>
