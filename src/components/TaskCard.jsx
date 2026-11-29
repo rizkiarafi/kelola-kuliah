@@ -45,7 +45,7 @@ export default function TaskCard({
 
   if (countdown.isExpired) {
     statusBadge = (
-      <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#F0F0EB] text-[#374151] text-xs font-medium">
+      <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#EEF3F0] text-[#3F5047] text-xs font-medium">
         Expired
       </span>
     );
@@ -75,7 +75,7 @@ export default function TaskCard({
 
   return (
     <article
-      className={`group task-card-interactive rounded-2xl border border-[#DCDCD4] p-5 flex flex-col justify-between hover:border-[#868E88] ${urgencyEdgeClass} ${
+      className={`group task-card-interactive rounded-2xl border border-[#D4DFD8] p-5 flex flex-col justify-between hover:border-[#73867B] ${urgencyEdgeClass} ${
         countdown.isExpired ? 'bg-white bg-hatched' : 'bg-white'
       }`}
     >
@@ -86,7 +86,7 @@ export default function TaskCard({
             <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#E6F4EC] text-[#14532D] text-xs font-semibold">
               {task.course_name}
             </span>
-            <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#F0F0EB] text-[#374151] font-mono text-xs font-medium">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#EEF3F0] text-[#3F5047] font-mono text-xs font-medium">
               Minggu {task.week}
             </span>
           </div>
@@ -98,7 +98,7 @@ export default function TaskCard({
                 <button
                   type="button"
                   onClick={() => onEdit(task)}
-                  className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg border border-transparent text-[#4A524D] hover:text-[#14532D] hover:bg-[#E6F4EC] hover:border-[#DCDCD4]"
+                  className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg border border-transparent text-[#3F5047] hover:text-[#14532D] hover:bg-[#E6F4EC] hover:border-[#D4DFD8]"
                   title="Edit tugas"
                   aria-label={`Edit tugas ${task.title}`}
                 >
@@ -107,7 +107,7 @@ export default function TaskCard({
                 <button
                   type="button"
                   onClick={() => onRequestDelete(task)}
-                  className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg border border-transparent text-[#4A524D] hover:text-[#991B1B] hover:bg-[#FEE2E2] hover:border-[#FECACA]"
+                  className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg border border-transparent text-[#3F5047] hover:text-[#991B1B] hover:bg-[#FEE2E2] hover:border-[#FECACA]"
                   title="Hapus tugas"
                   aria-label={`Hapus tugas ${task.title}`}
                 >
@@ -119,12 +119,12 @@ export default function TaskCard({
         </div>
 
         {/* Body */}
-        <h3 className="text-base font-semibold text-[#141816] group-hover:text-[#14532D] transition-colors mt-3 leading-snug">
+        <h3 className="text-base font-semibold text-[#102118] group-hover:text-[#14532D] transition-colors mt-3 leading-snug">
           {task.title}
         </h3>
 
         {task.description && (
-          <p className="text-sm text-[#4A524D] mt-1.5 whitespace-pre-line leading-relaxed">
+          <p className="text-sm text-[#3F5047] mt-1.5 whitespace-pre-line leading-relaxed">
             {renderDescriptionWithLinks(task.description)}
           </p>
         )}
@@ -139,7 +139,7 @@ export default function TaskCard({
                   key={`${url}-${idx}`}
                   type="button"
                   onClick={() => onOpenLightbox(images, idx)}
-                  className="btn-press group/thumb relative h-20 w-24 rounded-lg overflow-hidden border border-[#DCDCD4] bg-[#F6F6F2] shrink-0"
+                  className="btn-press group/thumb relative h-20 w-24 rounded-lg overflow-hidden border border-[#D4DFD8] bg-[#EBF5EF] shrink-0"
                   aria-label={`Perbesar lampiran ${idx + 1} dari ${images.length} untuk ${task.title}`}
                 >
                   <img
@@ -175,8 +175,8 @@ export default function TaskCard({
       </div>
 
       {/* Footer: Deadline WIB & Countdown */}
-      <div className="border-t border-[#ECECE6] pt-3 mt-4 flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 text-xs text-[#4A524D]">
+      <div className="border-t border-[#E6EFEA] pt-3 mt-4 flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 text-xs text-[#3F5047]">
           <CalendarClock className="w-4 h-4 text-[#14532D] shrink-0" aria-hidden="true" />
           <span>{formatDeadlineWib(task.deadline)}</span>
         </div>
@@ -184,7 +184,7 @@ export default function TaskCard({
         <span
           className={`font-mono text-xs font-semibold tabular-nums ${
             countdown.isExpired
-              ? 'text-[#4A524D]'
+              ? 'text-[#3F5047]'
               : countdown.isCritical
               ? 'text-[#991B1B]'
               : countdown.isUrgent

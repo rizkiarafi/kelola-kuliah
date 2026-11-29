@@ -163,13 +163,13 @@ export default function KpiCards({
               ? 'bg-[#FEF2F2] border-[#DC2626]/60 hover:border-[#B91C1C]'
               : urgentCount > 0
               ? 'bg-[#FFFBEB] border-[#D97706]/60 hover:border-[#B45309]'
-              : 'bg-white border-[#DCDCD4] hover:border-[#4A524D]'
+              : 'bg-white border-[#D4DFD8] hover:border-[#73867B]'
           }`}
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-semibold text-[#141816]">Mendesak (&lt; 24 Jam)</span>
+                <span className="text-sm font-semibold text-[#102118]">Mendesak (&lt; 24 Jam)</span>
                 {urgentCount > 0 ? (
                   <span
                     className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold ${
@@ -189,7 +189,7 @@ export default function KpiCards({
 
               {mostUrgentTask && mostUrgentInfo ? (
                 <div className="mt-2 space-y-0.5">
-                  <p className="text-xs font-semibold text-[#141816] line-clamp-1">
+                  <p className="text-xs font-semibold text-[#102118] line-clamp-1">
                     {mostUrgentTask.title}
                   </p>
                   <p
@@ -201,14 +201,14 @@ export default function KpiCards({
                   </p>
                 </div>
               ) : (
-                <p className="mt-2 text-xs text-[#4A524D]">
+                <p className="mt-2 text-xs text-[#3F5047]">
                   Tidak ada tugas dengan sisa waktu kurang dari 24 jam.
                 </p>
               )}
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
-              <span className="text-3xl font-bold tabular-nums tracking-tight text-[#141816]">
+              <span className="text-3xl font-bold tabular-nums tracking-tight text-[#102118]">
                 {urgentCount}
               </span>
               <span
@@ -217,7 +217,7 @@ export default function KpiCards({
                     ? 'border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]'
                     : urgentCount > 0
                     ? 'border-[#FDE68A] bg-[#FEF3C7] text-[#92400E]'
-                    : 'border-[#DCDCD4] bg-[#F6F6F2] text-[#14532D]'
+                    : 'border-[#D4DFD8] bg-[#EBF5EF] text-[#14532D]'
                 }`}
               >
                 {urgentCount > 0 ? (
@@ -236,22 +236,22 @@ export default function KpiCards({
           <button
             type="button"
             onClick={onOpenCoursesModal}
-            className="btn-press rounded-2xl bg-white border border-[#DCDCD4] hover:border-[#4A524D] p-4 text-left flex flex-col justify-between gap-3 min-h-[44px]"
+            className="btn-press rounded-2xl bg-white border border-[#D4DFD8] hover:border-[#73867B] p-4 text-left flex flex-col justify-between gap-3 min-h-[44px]"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="text-sm font-semibold text-[#141816]">Mata Kuliah</span>
-                <p className="text-xs text-[#59635D] mt-0.5 tabular-nums">
+                <span className="text-sm font-semibold text-[#102118]">Mata Kuliah</span>
+                <p className="text-xs text-[#4E5E55] mt-0.5 tabular-nums">
                   {coursesWithActiveTasks} MK aktif
                 </p>
               </div>
-              <span className="w-8 h-8 rounded-lg border border-[#DCDCD4] bg-[#E6F4EC] text-[#14532D] flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-lg border border-[#D4DFD8] bg-[#E6F4EC] text-[#14532D] flex items-center justify-center shrink-0">
                 <BookOpen className="w-4 h-4" aria-hidden="true" />
               </span>
             </div>
 
             <div className="space-y-2">
-              <div className="text-3xl font-bold tabular-nums tracking-tight text-[#141816]">
+              <div className="text-3xl font-bold tabular-nums tracking-tight text-[#102118]">
                 {coursesCount}
               </div>
 
@@ -262,7 +262,7 @@ export default function KpiCards({
                     return (
                       <span
                         key={course.id}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F6F6F2] border border-[#DCDCD4] text-xs font-medium text-[#141816] max-w-full"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F2F7F4] border border-[#D4DFD8] text-xs font-medium text-[#102118] max-w-full"
                       >
                         <span className="truncate max-w-[96px]">{course.name}</span>
                         <span className="font-mono text-xs text-[#14532D] tabular-nums">{cnt}</span>
@@ -282,33 +282,33 @@ export default function KpiCards({
           <button
             type="button"
             onClick={() => onSelectTab('expired')}
-            className="btn-press rounded-2xl bg-white bg-hatched border border-[#DCDCD4] hover:border-[#4A524D] p-4 text-left flex flex-col justify-between gap-3 min-h-[44px]"
+            className="btn-press rounded-2xl bg-white bg-hatched border border-[#D4DFD8] hover:border-[#73867B] p-4 text-left flex flex-col justify-between gap-3 min-h-[44px]"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="text-sm font-semibold text-[#141816]">Arsip Expired</span>
-                <p className="text-xs text-[#59635D] mt-0.5 tabular-nums">{expiredPct}% arsip</p>
+                <span className="text-sm font-semibold text-[#102118]">Arsip Expired</span>
+                <p className="text-xs text-[#4E5E55] mt-0.5 tabular-nums">{expiredPct}% arsip</p>
               </div>
-              <span className="w-8 h-8 rounded-lg border border-[#DCDCD4] bg-[#F0F0EB] text-[#374151] flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-lg border border-[#D4DFD8] bg-[#EEF3F0] text-[#3F5047] flex items-center justify-center shrink-0">
                 <History className="w-4 h-4" aria-hidden="true" />
               </span>
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-3xl font-bold tabular-nums tracking-tight text-[#141816]">
+              <div className="text-3xl font-bold tabular-nums tracking-tight text-[#102118]">
                 {expiredCount}
               </div>
               {latestExpired && latestExpiredInfo ? (
-                <div className="rounded-lg bg-white border border-[#DCDCD4] px-2.5 py-2">
-                  <p className="text-xs font-semibold text-[#141816] line-clamp-1">
+                <div className="rounded-lg bg-white border border-[#D4DFD8] px-2.5 py-2">
+                  <p className="text-xs font-semibold text-[#102118] line-clamp-1">
                     {latestExpired.title}
                   </p>
-                  <p className="text-xs font-mono text-[#4A524D] mt-0.5 tabular-nums">
+                  <p className="text-xs font-mono text-[#3F5047] mt-0.5 tabular-nums">
                     {latestExpiredInfo.label}
                   </p>
                 </div>
               ) : (
-                <p className="text-xs text-[#4A524D]">Belum ada arsip kedaluwarsa.</p>
+                <p className="text-xs text-[#3F5047]">Belum ada arsip kedaluwarsa.</p>
               )}
             </div>
           </button>

@@ -4,6 +4,7 @@ import {
   CheckSquare,
   Clock,
   History,
+  Image as ImageIcon,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -21,6 +22,7 @@ export default function Sidebar({
   onSelectTab,
   activeCount,
   expiredCount,
+  mediaCount = 0,
   coursesCount,
   isAdmin,
   onOpenCoursesModal,
@@ -43,7 +45,7 @@ export default function Sidebar({
 
   const renderNavContent = (isCollapsedDesktop) => (
     <div
-      className={`flex flex-col h-full bg-[#FAFAF7] border-r border-[#DCDCD4] select-none transition-[width] duration-200 ${
+      className={`flex flex-col h-full bg-[#F9FCFA] border-r border-[#D4DFD8] select-none transition-[width] duration-200 ${
         isCollapsedDesktop ? 'w-[76px]' : 'w-[248px]'
       }`}
     >
@@ -59,10 +61,10 @@ export default function Sidebar({
           </div>
           {!isCollapsedDesktop && (
             <div className="min-w-0">
-              <div className="text-base font-bold tracking-tight text-[#141816] leading-none truncate">
+              <div className="text-base font-bold tracking-tight text-[#102118] leading-none truncate">
                 TugasKu
               </div>
-              <div className="text-xs font-medium text-[#59635D] mt-1 truncate">
+              <div className="text-xs font-medium text-[#4E5E55] mt-1 truncate">
                 Kelas 1IA06
               </div>
             </div>
@@ -73,7 +75,7 @@ export default function Sidebar({
           <button
             type="button"
             onClick={onCloseMobile}
-            className="lg:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816]"
+            className="lg:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-[#3F5047] hover:bg-[#EBF5EF] hover:text-[#102118]"
             aria-label="Tutup menu navigasi"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -87,7 +89,7 @@ export default function Sidebar({
             aria-expanded="true"
             aria-label="Ringkas sidebar"
             title="Ringkas sidebar"
-            className="hidden lg:inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816]"
+            className="hidden lg:inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg text-[#3F5047] hover:bg-[#EBF5EF] hover:text-[#102118]"
           >
             <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -102,7 +104,7 @@ export default function Sidebar({
             aria-expanded="false"
             aria-label="Perluas sidebar"
             title="Perluas sidebar"
-            className="inline-flex items-center justify-center min-h-[40px] min-w-[44px] rounded-lg text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816]"
+            className="inline-flex items-center justify-center min-h-[40px] min-w-[44px] rounded-lg text-[#3F5047] hover:bg-[#EBF5EF] hover:text-[#102118]"
           >
             <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -113,7 +115,7 @@ export default function Sidebar({
       <nav aria-label="Navigasi utama" className="flex-1 overflow-y-auto px-2.5 space-y-5">
         <div>
           {!isCollapsedDesktop && (
-            <p className="px-3 mb-2 text-xs font-semibold tracking-wide text-[#59635D]">Menu</p>
+            <p className="px-3 mb-2 text-xs font-semibold tracking-wide text-[#4E5E55]">Menu</p>
           )}
           <div className="space-y-1">
             <button
@@ -130,7 +132,7 @@ export default function Sidebar({
               } py-2.5 rounded-xl text-sm transition-colors ${
                 activeTab === 'active'
                   ? 'bg-[#E6F4EC] text-[#14532D] font-semibold'
-                  : 'text-[#4A524D] font-medium hover:bg-[#EDEDEA] hover:text-[#141816]'
+                  : 'text-[#3F5047] font-medium hover:bg-[#EBF5EF] hover:text-[#102118]'
               }`}
             >
               {activeTab === 'active' && (
@@ -148,7 +150,7 @@ export default function Sidebar({
                   className={`text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums ${
                     activeTab === 'active'
                       ? 'bg-[#0E3B26] text-white'
-                      : 'bg-[#E5E7E2] text-[#374151]'
+                      : 'bg-[#E2ECE6] text-[#102118]'
                   }`}
                 >
                   {activeCount}
@@ -170,7 +172,7 @@ export default function Sidebar({
               } py-2.5 rounded-xl text-sm transition-colors ${
                 activeTab === 'expired'
                   ? 'bg-[#E6F4EC] text-[#14532D] font-semibold'
-                  : 'text-[#4A524D] font-medium hover:bg-[#EDEDEA] hover:text-[#141816]'
+                  : 'text-[#3F5047] font-medium hover:bg-[#EBF5EF] hover:text-[#102118]'
               }`}
             >
               {activeTab === 'expired' && (
@@ -188,10 +190,50 @@ export default function Sidebar({
                   className={`text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums ${
                     activeTab === 'expired'
                       ? 'bg-[#0E3B26] text-white'
-                      : 'bg-[#E5E7E2] text-[#374151]'
+                      : 'bg-[#E2ECE6] text-[#102118]'
                   }`}
                 >
                   {expiredCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onSelectTab('media');
+                onCloseMobile();
+              }}
+              aria-current={activeTab === 'media' ? 'page' : undefined}
+              aria-label={`Media (${mediaCount})`}
+              title={isCollapsedDesktop ? `Media (${mediaCount})` : undefined}
+              className={`relative w-full min-h-[44px] flex items-center ${
+                isCollapsedDesktop ? 'justify-center px-2' : 'justify-between px-3'
+              } py-2.5 rounded-xl text-sm transition-colors ${
+                activeTab === 'media'
+                  ? 'bg-[#E6F4EC] text-[#14532D] font-semibold'
+                  : 'text-[#3F5047] font-medium hover:bg-[#EBF5EF] hover:text-[#102118]'
+              }`}
+            >
+              {activeTab === 'media' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#165B3A] rounded-r"
+                />
+              )}
+              <span className="flex items-center gap-2.5">
+                <ImageIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {!isCollapsedDesktop && <span>Media</span>}
+              </span>
+              {!isCollapsedDesktop && (
+                <span
+                  className={`text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                    activeTab === 'media'
+                      ? 'bg-[#0E3B26] text-white'
+                      : 'bg-[#E2ECE6] text-[#102118]'
+                  }`}
+                >
+                  {mediaCount}
                 </span>
               )}
             </button>
@@ -206,14 +248,14 @@ export default function Sidebar({
               title={isCollapsedDesktop ? `Mata Kuliah (${coursesCount})` : undefined}
               className={`w-full min-h-[44px] flex items-center ${
                 isCollapsedDesktop ? 'justify-center px-2' : 'justify-between px-3'
-              } py-2.5 rounded-xl text-sm font-medium text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816] transition-colors`}
+              } py-2.5 rounded-xl text-sm font-medium text-[#3F5047] hover:bg-[#EBF5EF] hover:text-[#102118] transition-colors`}
             >
               <span className="flex items-center gap-2.5">
                 <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {!isCollapsedDesktop && <span>Mata Kuliah</span>}
               </span>
               {!isCollapsedDesktop && (
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#E5E7E2] text-[#374151] tabular-nums">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#E2ECE6] text-[#102118] tabular-nums">
                   {coursesCount}
                 </span>
               )}
@@ -223,7 +265,7 @@ export default function Sidebar({
 
         <div>
           {!isCollapsedDesktop && (
-            <p className="px-3 mb-2 text-xs font-semibold tracking-wide text-[#59635D]">Akses</p>
+            <p className="px-3 mb-2 text-xs font-semibold tracking-wide text-[#4E5E55]">Akses</p>
           )}
           <div className="space-y-1">
             {isAdmin ? (
@@ -253,7 +295,7 @@ export default function Sidebar({
                   title={isCollapsedDesktop ? 'Kelola Mata Kuliah' : undefined}
                   className={`w-full min-h-[44px] flex items-center ${
                     isCollapsedDesktop ? 'justify-center px-2' : 'gap-2.5 px-3'
-                  } py-2.5 rounded-xl text-sm font-medium text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816] transition-colors`}
+                  } py-2.5 rounded-xl text-sm font-medium text-[#3F5047] hover:bg-[#EBF5EF] hover:text-[#102118] transition-colors`}
                 >
                   <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                   {!isCollapsedDesktop && <span>Kelola Mata Kuliah</span>}
@@ -285,7 +327,7 @@ export default function Sidebar({
                 title={isCollapsedDesktop ? 'Login Admin' : undefined}
                 className={`w-full min-h-[44px] flex items-center ${
                   isCollapsedDesktop ? 'justify-center px-2' : 'gap-2.5 px-3'
-                } py-2.5 rounded-xl text-sm font-medium text-[#4A524D] hover:bg-[#EDEDEA] hover:text-[#141816] transition-colors`}
+                } py-2.5 rounded-xl text-sm font-medium text-[#3F5047] hover:bg-[#EBF5EF] hover:text-[#102118] transition-colors`}
               >
                 <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
                 {!isCollapsedDesktop && <span>Login Admin</span>}
