@@ -126,29 +126,6 @@ export default function LightboxModal({ images, currentIndex, title = '', onChan
           <span className="px-3 py-1.5 rounded-md bg-white/15 text-xs font-mono font-medium">
             {currentIndex + 1} / {images.length}
           </span>
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={isDownloading}
-            aria-label="Download gambar ini"
-            className="focus-ring-light btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#15803D] hover:bg-[#166534] disabled:opacity-70 text-xs font-semibold text-white transition-colors"
-          >
-            {isDownloading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            )}
-            <span>{isDownloading ? 'Mengunduh...' : 'Download'}</span>
-          </button>
-          <a
-            href={currentUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="focus-ring-light btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition-colors"
-          >
-            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Buka di Tab Baru</span>
-          </a>
         </div>
 
         <button
@@ -170,25 +147,54 @@ export default function LightboxModal({ images, currentIndex, title = '', onChan
           <button
             type="button"
             onClick={() => onChangeIndex((currentIndex - 1 + images.length) % images.length)}
-            className="focus-ring-light btn-press absolute left-2 sm:left-4 z-10 inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg bg-black/70 hover:bg-black/90 text-white border border-white/25"
+            className="focus-ring-light btn-press absolute left-2 sm:left-4 z-20 inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg bg-black/70 hover:bg-black/90 text-white border border-white/25"
             aria-label="Gambar sebelumnya"
           >
             <ChevronLeft className="w-6 h-6" aria-hidden="true" />
           </button>
         )}
 
-        <img
-          key={currentUrl}
-          src={currentUrl}
-          alt={`Lampiran tugas ${currentIndex + 1} dari ${images.length}`}
-          className="animate-modal-pop max-h-[80dvh] max-w-[90vw] object-contain rounded-xl shadow-2xl"
-        />
+        <div className="relative inline-block max-w-[90vw] max-h-[80dvh]">
+          <img
+            key={currentUrl}
+            src={currentUrl}
+            alt={`Lampiran tugas ${currentIndex + 1} dari ${images.length}`}
+            className="animate-modal-pop block max-h-[80dvh] max-w-[90vw] w-auto h-auto object-contain rounded-xl shadow-2xl"
+          />
+
+          {/* Bottom-Right Semi-Transparent Overlay Actions */}
+          <div className="absolute bottom-3 right-3 z-10 flex flex-wrap items-center justify-end gap-2 max-w-[calc(100%-1.5rem)]">
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={isDownloading}
+              aria-label="Download gambar ini"
+              className="focus-ring-light btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#0E3B26]/70 hover:bg-[#14532D]/90 disabled:opacity-70 backdrop-blur-sm border border-white/25 text-xs font-semibold text-white shadow-lg transition-colors"
+            >
+              {isDownloading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{isDownloading ? 'Mengunduh...' : 'Download'}</span>
+            </button>
+            <a
+              href={currentUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="focus-ring-light btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-[#0B1F15]/65 hover:bg-[#0B1F15]/85 backdrop-blur-sm border border-white/25 text-xs font-semibold text-white shadow-lg transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Buka di Tab Baru</span>
+            </a>
+          </div>
+        </div>
 
         {images.length > 1 && (
           <button
             type="button"
             onClick={() => onChangeIndex((currentIndex + 1) % images.length)}
-            className="focus-ring-light btn-press absolute right-2 sm:right-4 z-10 inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg bg-black/70 hover:bg-black/90 text-white border border-white/25"
+            className="focus-ring-light btn-press absolute right-2 sm:right-4 z-20 inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg bg-black/70 hover:bg-black/90 text-white border border-white/25"
             aria-label="Gambar berikutnya"
           >
             <ChevronRight className="w-6 h-6" aria-hidden="true" />
