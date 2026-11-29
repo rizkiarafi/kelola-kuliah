@@ -12,6 +12,7 @@ import {
   PanelLeftOpen,
   Plus,
   ShieldCheck,
+  UserCog,
   X,
 } from 'lucide-react';
 import useDialogA11y from '../hooks/useDialogA11y';
@@ -24,7 +25,9 @@ export default function Sidebar({
   expiredCount,
   mediaCount = 0,
   coursesCount,
+  pjAccountsCount = 0,
   isAdmin,
+  isPj = false,
   onOpenCoursesModal,
   onOpenTaskModal,
   onOpenLogin,
@@ -303,6 +306,45 @@ export default function Sidebar({
                 <button
                   type="button"
                   onClick={() => {
+                    onSelectTab('pj');
+                    onCloseMobile();
+                  }}
+                  aria-current={activeTab === 'pj' ? 'page' : undefined}
+                  aria-label={`Akun PJ (${pjAccountsCount})`}
+                  title={isCollapsedDesktop ? `Akun PJ (${pjAccountsCount})` : undefined}
+                  className={`relative w-full min-h-[44px] flex items-center ${
+                    isCollapsedDesktop ? 'justify-center px-2' : 'justify-between px-3'
+                  } py-2.5 rounded-xl text-sm transition-colors ${
+                    activeTab === 'pj'
+                      ? 'bg-[#E6F4EC] text-[#14532D] font-semibold'
+                      : 'text-[#3F5047] font-medium hover:bg-[#EBF5EF] hover:text-[#102118]'
+                  }`}
+                >
+                  {activeTab === 'pj' && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#165B3A] rounded-r"
+                    />
+                  )}
+                  <span className="flex items-center gap-2.5">
+                    <UserCog className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    {!isCollapsedDesktop && <span>Akun PJ</span>}
+                  </span>
+                  {!isCollapsedDesktop && (
+                    <span
+                      className={`text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                        activeTab === 'pj'
+                          ? 'bg-[#0E3B26] text-white'
+                          : 'bg-[#E2ECE6] text-[#102118]'
+                      }`}
+                    >
+                      {pjAccountsCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     onLogout();
                     onCloseMobile();
                   }}
@@ -316,6 +358,39 @@ export default function Sidebar({
                   {!isCollapsedDesktop && <span>Logout Admin</span>}
                 </button>
               </>
+            ) : isPj ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenTaskModal();
+                    onCloseMobile();
+                  }}
+                  aria-label="Tambah Tugas"
+                  title={isCollapsedDesktop ? 'Tambah Tugas' : undefined}
+                  className={`w-full min-h-[44px] flex items-center ${
+                    isCollapsedDesktop ? 'justify-center px-2' : 'gap-2.5 px-3'
+                  } py-2.5 rounded-xl text-sm font-semibold text-[#14532D] bg-[#E6F4EC] hover:bg-[#D4ECDF] transition-colors`}
+                >
+                  <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {!isCollapsedDesktop && <span>Tambah Tugas</span>}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onLogout();
+                    onCloseMobile();
+                  }}
+                  aria-label="Logout PJ"
+                  title={isCollapsedDesktop ? 'Logout PJ' : undefined}
+                  className={`w-full min-h-[44px] flex items-center ${
+                    isCollapsedDesktop ? 'justify-center px-2' : 'gap-2.5 px-3'
+                  } py-2.5 rounded-xl text-sm font-medium text-[#991B1B] hover:bg-[#FEE2E2] transition-colors`}
+                >
+                  <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {!isCollapsedDesktop && <span>Logout PJ</span>}
+                </button>
+              </>
             ) : (
               <button
                 type="button"
@@ -323,14 +398,14 @@ export default function Sidebar({
                   onOpenLogin();
                   onCloseMobile();
                 }}
-                aria-label="Login Admin"
-                title={isCollapsedDesktop ? 'Login Admin' : undefined}
+                aria-label="Login Admin atau PJ"
+                title={isCollapsedDesktop ? 'Login Admin / PJ' : undefined}
                 className={`w-full min-h-[44px] flex items-center ${
                   isCollapsedDesktop ? 'justify-center px-2' : 'gap-2.5 px-3'
                 } py-2.5 rounded-xl text-sm font-medium text-[#3F5047] hover:bg-[#EBF5EF] hover:text-[#102118] transition-colors`}
               >
                 <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
-                {!isCollapsedDesktop && <span>Login Admin</span>}
+                {!isCollapsedDesktop && <span>Login</span>}
               </button>
             )}
           </div>

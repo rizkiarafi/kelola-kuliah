@@ -1,13 +1,18 @@
 import React from 'react';
-import { Clock, LogIn, LogOut, Menu, ShieldCheck, User } from 'lucide-react';
+import { Clock, LogIn, LogOut, Menu, ShieldCheck, User, UserCheck } from 'lucide-react';
 
 export default function TopBar({
   isAdmin,
+  isPj = false,
+  username,
   adminUsername,
+  pjCourseName = '',
   onOpenLogin,
   onLogout,
   onOpenMobileMenu,
 }) {
+  const displayUsername = username || adminUsername || 'admin';
+
   return (
     <header className="sticky top-0 z-20 bg-[#F8FBF9] border-b border-[#D4DFD8]">
       <div className="px-4 md:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
@@ -45,7 +50,7 @@ export default function TopBar({
             <div className="flex items-center gap-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#E6F4EC] border border-[#14532D]/20 text-xs font-semibold text-[#14532D]">
                 <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="hidden sm:inline">Admin: {adminUsername}</span>
+                <span className="hidden sm:inline">Admin: {displayUsername}</span>
                 <span className="sm:hidden">Admin</span>
               </div>
               <button
@@ -53,6 +58,26 @@ export default function TopBar({
                 onClick={onLogout}
                 aria-label="Logout Admin"
                 className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-white border border-[#73867B] text-xs font-semibold text-[#991B1B] hover:bg-[#FEE2E2] hover:border-[#B91C1C]"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Logout</span>
+              </button>
+            </div>
+          ) : isPj ? (
+            <div className="flex items-center gap-2 min-w-0">
+              <div
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#FEF3C7] border border-[#D97706]/30 text-xs font-semibold text-[#92400E] max-w-[200px] sm:max-w-xs"
+                title={`Login sebagai PJ ${pjCourseName || displayUsername}`}
+              >
+                <UserCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline truncate">PJ: {pjCourseName || displayUsername}</span>
+                <span className="sm:hidden">PJ</span>
+              </div>
+              <button
+                type="button"
+                onClick={onLogout}
+                aria-label="Logout PJ"
+                className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg bg-white border border-[#73867B] text-xs font-semibold text-[#991B1B] hover:bg-[#FEE2E2] hover:border-[#B91C1C] shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Logout</span>
@@ -67,10 +92,11 @@ export default function TopBar({
               <button
                 type="button"
                 onClick={onOpenLogin}
+                aria-label="Login Admin atau PJ"
                 className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[#165B3A] text-white text-xs font-semibold hover:bg-[#124B30]"
               >
                 <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Login Admin</span>
+                <span>Login</span>
               </button>
             </div>
           )}

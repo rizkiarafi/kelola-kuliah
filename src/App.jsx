@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  UserCheck,
   X,
 } from 'lucide-react';
 import useDialogA11y from './hooks/useDialogA11y';
@@ -19,6 +20,7 @@ import TopBar from './components/TopBar';
 import KpiCards from './components/KpiCards';
 import TaskCard from './components/TaskCard';
 import MediaGallery from './components/MediaGallery';
+import PjAccountsPage from './components/PjAccountsPage';
 import LightboxModal from './components/LightboxModal';
 import LoginModal from './components/LoginModal';
 import CourseModal from './components/CourseModal';
@@ -51,7 +53,16 @@ export default function App() {
   const [deletingTask, setDeletingTask] = useState(false);
 
   const [lightboxState, setLightboxState] = useState({ images: [], index: 0, title: '' });
+  const [pjAccounts, setPjAccounts] = useState([]);
+  const [pjLoading, setPjLoading] = useState(false);
+  const [pjError, setPjError] = useState('');
   const [toasts, setToasts] = useState([]);
+
+  const isAdmin = auth?.role === 'admin';
+  const isPj = auth?.role === 'pj';
+  const canManageTasks = isAdmin || isPj;
+  const pjCourseId = isPj ? auth?.courseId ?? null : null;
+  const pjCourseName = isPj ? auth?.courseName ?? null : null;
 
   const deleteDialogRef = useRef(null);
   const activeTabRef = useRef(null);
@@ -101,15 +112,63 @@ export default function App() {
     [notify]
   );
 
-  // Verify existing token on startup
+  const fetchPjAccounts = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setPjLoading(true);
+      setPjError('');
+    }
+    try {
+      const list = await api.getPjAccounts();
+      setPjAccounts(Array.isArray(list) ? list : []);
+      setPjError('');
+    } catch (err) {
+      const msg = err.message || 'Gagal memuat daftar akun PJ.';
+      if (!silent) {
+        setPjError(msg);
+      }
+    } finally {
+      if (!silent) setPjLoading(false);
+    }
+  }, []);
+
+  // Verify existing token on startup and sync authoritative role metadata
   useEffect(() => {
-    if (auth?.token) {
-      api.verifyAuth().catch(() => {
+    const token = auth?.token;
+    if (!token) return;
+    api
+      .verifyAuth()
+      .then((res) => {
+        const verifiedAuth = {
+          token,
+          username: res.username || auth.username || 'admin',
+          role: res.role || 'admin',
+          pjId: res.pj_id ?? null,
+          courseId: res.course_id ?? null,
+          courseName: res.course_name ?? null,
+          fullName: res.full_name ?? null,
+        };
+        saveStoredAuth(verifiedAuth);
+        setAuth(verifiedAuth);
+      })
+      .catch(() => {
         clearStoredAuth();
         setAuth(null);
+        setPjAccounts([]);
+        setActiveTab((prev) => (prev === 'pj' ? 'active' : prev));
       });
-    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth?.token]);
+
+  // Load PJ accounts when signed in as Admin; protect Admin-only page state
+  useEffect(() => {
+    if (isAdmin) {
+      fetchPjAccounts();
+    } else {
+      setPjAccounts([]);
+      setPjError('');
+      setActiveTab((prev) => (prev === 'pj' ? 'active' : prev));
+    }
+  }, [isAdmin, fetchPjAccounts]);
 
   // Initial fetch
   useEffect(() => {
@@ -136,7 +195,7 @@ export default function App() {
 
   // Global keyboard shortcut (Ctrl/Cmd+F or '/') to focus the dashboard task search input
   useEffect(() => {
-    if (activeTab === 'media') return undefined;
+    if (activeTab === 'media' || activeTab === 'pj') return undefined;
     function handleSearchShortcut(e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
@@ -155,20 +214,38 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleSearchShortcut);
   }, [activeTab]);
 
-  function handleLoginSuccess(token, username) {
-    saveStoredAuth(token, username);
-    setAuth({ token, username });
+  function handleLoginSuccess(authPayload, legacyUsername) {
+    const authData =
+      authPayload && typeof authPayload === 'object'
+        ? authPayload
+        : {
+            token: authPayload,
+            username: legacyUsername || 'admin',
+            role: 'admin',
+            pjId: null,
+            courseId: null,
+            courseName: null,
+            fullName: 'Admin',
+          };
+    saveStoredAuth(authData);
+    setAuth(authData);
     setLoginModalOpen(false);
     if (window.location.pathname === '/login') {
       window.history.replaceState({}, '', '/');
     }
-    notify(`Selamat datang, ${username}`);
+    if (authData.role === 'pj') {
+      notify(`Selamat datang, ${authData.username} (PJ ${authData.courseName || 'Mata Kuliah'})`);
+    } else {
+      notify(`Selamat datang, ${authData.username}`);
+    }
   }
 
   function handleLogout() {
     clearStoredAuth();
     setAuth(null);
-    notify('Berhasil logout dari mode Admin');
+    setPjAccounts([]);
+    setActiveTab((prev) => (prev === 'pj' ? 'active' : prev));
+    notify('Berhasil logout');
   }
 
   async function handleConfirmDeleteTask() {
@@ -208,8 +285,6 @@ export default function App() {
       expiredTabRef.current?.focus();
     }
   }
-
-  const isAdmin = Boolean(auth?.token);
 
   // Split tasks in real time based on nowMs (auto-transitions to Expired without refresh)
   const { activeTasks, expiredTasks, urgentCount } = useMemo(() => {
@@ -285,7 +360,9 @@ export default function App() {
         expiredCount={expiredTasks.length}
         mediaCount={mediaCount}
         coursesCount={courses.length}
+        pjAccountsCount={pjAccounts.length}
         isAdmin={isAdmin}
+        isPj={isPj}
         onOpenCoursesModal={() => setCourseModalOpen(true)}
         onOpenTaskModal={() => {
           setEditingTask(null);
@@ -308,14 +385,27 @@ export default function App() {
       >
         <TopBar
           isAdmin={isAdmin}
-          adminUsername={auth?.username || 'admin'}
+          isPj={isPj}
+          username={auth?.username || 'admin'}
+          pjCourseName={pjCourseName || ''}
           onOpenLogin={() => setLoginModalOpen(true)}
           onLogout={handleLogout}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
         />
 
         <main id="main-content" tabIndex={-1} className="flex-1 p-4 md:p-6 lg:p-8 w-full space-y-6">
-          {activeTab === 'media' ? (
+          {activeTab === 'pj' && isAdmin ? (
+            <PjAccountsPage
+              courses={courses}
+              pjAccounts={pjAccounts}
+              loading={pjLoading}
+              fetchError={pjError}
+              onRetry={() => fetchPjAccounts()}
+              onAccountsChanged={() => fetchPjAccounts({ silent: true })}
+              onOpenCoursesModal={() => setCourseModalOpen(true)}
+              onNotify={notify}
+            />
+          ) : activeTab === 'media' ? (
             <MediaGallery
               tasks={tasks}
               courses={courses}
@@ -323,6 +413,7 @@ export default function App() {
               fetchError={fetchError}
               nowMs={nowMs}
               isAdmin={isAdmin}
+              canAddTask={canManageTasks}
               onRetry={() => fetchAllData()}
               onOpenTaskModal={() => {
                 setEditingTask(null);
@@ -344,7 +435,7 @@ export default function App() {
                   </p>
                 </div>
 
-                {isAdmin && (
+                {canManageTasks && (
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <button
                       type="button"
@@ -357,17 +448,28 @@ export default function App() {
                       <Plus className="w-4 h-4" aria-hidden="true" />
                       <span>Tambah Tugas</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setCourseModalOpen(true)}
-                      className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-white border border-[#73867B] hover:border-[#102118] text-[#102118] text-sm font-semibold"
-                    >
-                      <BookOpen className="w-4 h-4 text-[#14532D]" aria-hidden="true" />
-                      <span>Kelola Mata Kuliah</span>
-                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => setCourseModalOpen(true)}
+                        className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-white border border-[#73867B] hover:border-[#102118] text-[#102118] text-sm font-semibold"
+                      >
+                        <BookOpen className="w-4 h-4 text-[#14532D]" aria-hidden="true" />
+                        <span>Kelola Mata Kuliah</span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
+
+              {isPj && (
+                <div className="rounded-xl bg-[#FEF3C7]/80 border border-[#D97706]/30 px-4 py-3 text-xs font-medium text-[#92400E] flex items-center gap-2">
+                  <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Akun PJ: <strong className="font-semibold">{pjCourseName || 'Mata Kuliah'}</strong> - Anda dapat menambahkan dan mengelola tugas khusus mata kuliah ini.
+                  </span>
+                </div>
+              )}
 
               {/* Asymmetric Deadline Focus Strip */}
               <KpiCards
@@ -651,7 +753,7 @@ export default function App() {
                             ? 'Semua tugas yang terjadwal sudah selesai, atau cek tab Expired untuk melihat arsip tugas sebelumnya.'
                             : 'Tugas yang melewati deadline WIB akan berpindah ke daftar ini secara otomatis.'}
                         </p>
-                        {activeTab === 'active' && isAdmin && (
+                        {activeTab === 'active' && canManageTasks && (
                           <button
                             type="button"
                             onClick={() => {
@@ -664,7 +766,7 @@ export default function App() {
                             <span>Tambah Tugas</span>
                           </button>
                         )}
-                        {activeTab === 'active' && !isAdmin && expiredTasks.length > 0 && (
+                        {activeTab === 'active' && !canManageTasks && expiredTasks.length > 0 && (
                           <button
                             type="button"
                             onClick={() => setActiveTab('expired')}
@@ -684,6 +786,7 @@ export default function App() {
                         task={task}
                         nowMs={nowMs}
                         isAdmin={isAdmin}
+                        canManage={isAdmin || (isPj && Number(task.course_id) === Number(pjCourseId))}
                         onEdit={(item) => {
                           setEditingTask(item);
                           setTaskModalOpen(true);
@@ -776,7 +879,10 @@ export default function App() {
         onClose={() => setCourseModalOpen(false)}
         courses={courses}
         isAdmin={isAdmin}
-        onCoursesChanged={() => fetchAllData({ silent: true })}
+        onCoursesChanged={() => {
+          fetchAllData({ silent: true });
+          if (isAdmin) fetchPjAccounts({ silent: true });
+        }}
         onNotify={notify}
       />
 
@@ -789,6 +895,8 @@ export default function App() {
         }}
         initialTask={editingTask}
         courses={courses}
+        lockedCourseId={pjCourseId}
+        canManageCourses={isAdmin}
         onOpenCoursesModal={() => setCourseModalOpen(true)}
         onSaved={() => fetchAllData({ silent: true })}
         onNotify={notify}

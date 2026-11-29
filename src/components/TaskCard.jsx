@@ -28,10 +28,12 @@ export default function TaskCard({
   task,
   nowMs,
   isAdmin,
+  canManage,
   onEdit,
   onRequestDelete,
   onOpenLightbox,
 }) {
+  const showManageActions = canManage !== undefined ? canManage : isAdmin;
   const countdown = getCountdownInfo(task.deadline, nowMs);
   const images = Array.isArray(task.image_urls) ? task.image_urls : [];
   const visibleImages = images.slice(0, 3);
@@ -93,7 +95,7 @@ export default function TaskCard({
 
           <div className="flex items-center gap-1.5">
             {statusBadge}
-            {isAdmin && (
+            {showManageActions && (
               <div className="flex items-center gap-1.5 ml-1">
                 <button
                   type="button"

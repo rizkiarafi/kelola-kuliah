@@ -45,11 +45,13 @@ export default function MediaGallery({
   fetchError = '',
   nowMs = Date.now(),
   isAdmin = false,
+  canAddTask,
   onRetry,
   onOpenTaskModal,
   onBackToDashboard,
   onOpenLightbox,
 }) {
+  const showAddTask = canAddTask !== undefined ? canAddTask : isAdmin;
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [selectedWeek, setSelectedWeek] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -154,7 +156,7 @@ export default function MediaGallery({
           </p>
         </div>
 
-        {isAdmin && (
+        {showAddTask && (
           <div className="flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
@@ -386,7 +388,7 @@ export default function MediaGallery({
                 Foto soal, papan tulis, atau catatan yang diunggah pada tugas kuliah akan tampil di sini bersama judul dan deskripsinya.
               </p>
               <div className="mt-4 flex items-center gap-2.5 flex-wrap justify-center">
-                {isAdmin ? (
+                {showAddTask ? (
                   <button
                     type="button"
                     onClick={onOpenTaskModal}

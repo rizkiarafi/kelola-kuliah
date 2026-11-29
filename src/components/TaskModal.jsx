@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, Loader2, Plus, RotateCcw, UploadCloud, X } from 'lucide-react';
+import { AlertCircle, Loader2, Lock, Plus, RotateCcw, UploadCloud, X } from 'lucide-react';
 import useDialogA11y from '../hooks/useDialogA11y';
 import { api } from '../utils/api';
 import { toWibDateTimeLocal } from '../utils/wibTime';
@@ -38,10 +38,16 @@ export default function TaskModal({
   onClose,
   initialTask,
   courses,
+  lockedCourseId = null,
+  canManageCourses = true,
   onOpenCoursesModal,
   onSaved,
   onNotify,
 }) {
+  const hasLockedCourse = Boolean(lockedCourseId);
+  const lockedCourse = hasLockedCourse
+    ? courses.find((c) => Number(c.id) === Number(lockedCourseId)) || null
+    : null;
   const dialogRef = useRef(null);
   const fileInputRef = useRef(null);
   const pendingFilesRef = useRef([]);
@@ -85,7 +91,7 @@ export default function TaskModal({
     skipNextDraftSaveRef.current = true;
 
     if (initialTask) {
-      setCourseId(String(initialTask.course_id || ''));
+      setCourseId(hasLockedCourse ? String(lockedCourseId) : String(initialTask.course_id || ''));
       setTitle(initialTask.title || '');
       setWeek(initialTask.week || 1);
       setDeadline(toWibDateTimeLocal(initialTask.deadline));
@@ -94,11 +100,16 @@ export default function TaskModal({
       setPendingFiles([]);
     } else {
       const draft = readDraft();
-      const defaultCourseId = courses[0]?.id ? String(courses[0].id) : '';
-      const validDraftCourse =
-        draft?.courseId && courses.some((c) => String(c.id) === String(draft.courseId))
-          ? String(draft.courseId)
-          : defaultCourseId;
+      const defaultCourseId = hasLockedCourse
+        ? String(lockedCourseId)
+        : courses[0]?.id
+        ? String(courses[0].id)
+        : '';
+      const validDraftCourse = hasLockedCourse
+        ? String(lockedCourseId)
+        : draft?.courseId && courses.some((c) => String(c.id) === String(draft.courseId))
+        ? String(draft.courseId)
+        : defaultCourseId;
 
       setCourseId(validDraftCourse);
       setTitle(draft?.title || '');
@@ -109,14 +120,16 @@ export default function TaskModal({
       setPendingFiles([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialTask?.id]);
+  }, [isOpen, initialTask?.id, lockedCourseId]);
 
   // Set default courseId only if it's still empty after courses load
   useEffect(() => {
-    if (isOpen && !initialTask && !courseId && courses.length > 0) {
+    if (isOpen && hasLockedCourse && String(courseId) !== String(lockedCourseId)) {
+      setCourseId(String(lockedCourseId));
+    } else if (isOpen && !initialTask && !courseId && courses.length > 0) {
       setCourseId(String(courses[0].id));
     }
-  }, [isOpen, initialTask, courseId, courses]);
+  }, [isOpen, initialTask, courseId, courses, hasLockedCourse, lockedCourseId]);
 
   // Auto-save draft to localStorage while adding a new task
   useEffect(() => {
@@ -146,7 +159,7 @@ export default function TaskModal({
     clearDraft();
     pendingFilesRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
     pendingFilesRef.current = [];
-    setCourseId(courses[0]?.id ? String(courses[0].id) : '');
+    setCourseId(hasLockedCourse ? String(lockedCourseId) : courses[0]?.id ? String(courses[0].id) : '');
     setTitle('');
     setWeek(1);
     setDeadline('');
@@ -274,23 +287,38 @@ export default function TaskModal({
             <label htmlFor="task-course" className="block text-xs font-semibold text-[#141816] mb-1.5">
               Mata Kuliah <span className="text-[#991B1B]">*</span>
             </label>
-            {courses.length === 0 ? (
+            {hasLockedCourse ? (
+              <div>
+                <div
+                  id="task-course"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[#D4DFD8] bg-[#F4F9F6] text-sm font-semibold text-[#102118] flex items-center justify-between gap-2"
+                >
+                  <span className="truncate">{lockedCourse?.name || 'Mata Kuliah PJ'}</span>
+                  <Lock className="w-4 h-4 text-[#14532D] shrink-0" aria-hidden="true" />
+                </div>
+                <p className="text-[11px] text-[#4A524D] mt-1">
+                  Mata kuliah terkunci sesuai hak akses akun PJ Anda.
+                </p>
+              </div>
+            ) : courses.length === 0 ? (
               <div className="p-3.5 rounded-xl bg-[#FEF3C7] border border-[#D97706]/50 flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-2 text-xs text-[#92400E] font-medium">
                   <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Belum ada mata kuliah. Tambahkan mata kuliah terlebih dahulu.</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenCoursesModal();
-                  }}
-                  className="btn-press inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-lg bg-[#165B3A] text-white text-xs font-semibold shrink-0 hover:bg-[#124B30]"
-                >
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Tambah MK</span>
-                </button>
+                {canManageCourses && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenCoursesModal();
+                    }}
+                    className="btn-press inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-lg bg-[#165B3A] text-white text-xs font-semibold shrink-0 hover:bg-[#124B30]"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Tambah MK</span>
+                  </button>
+                )}
               </div>
             ) : (
               <select

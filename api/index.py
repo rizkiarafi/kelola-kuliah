@@ -1,5 +1,8 @@
+import hashlib
+import hmac
 import os
 import re
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
@@ -11,7 +14,7 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, File, Header, HTTPException, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from sqlalchemy import JSON, Column, DateTime, ForeignKey, Integer, String, Text, create_engine, text
+from sqlalchemy import JSON, Column, DateTime, ForeignKey, Integer, String, Text, create_engine, func, text
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 load_dotenv()
@@ -26,6 +29,8 @@ ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "Heogia123!")
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "kelola_kuliah_default_secret_key_change_in_prod_32ch")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_HOURS = 24
+PBKDF2_ITERATIONS = 260000
+PJ_USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{3,50}$")
 
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
@@ -40,6 +45,49 @@ ALLOWED_IMAGE_TYPES = {
 }
 
 Base = declarative_base()
+
+
+def _hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt.encode("utf-8"),
+        PBKDF2_ITERATIONS,
+    ).hex()
+    return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt}${digest}"
+
+
+def _verify_password(password: str, stored_hash: str) -> bool:
+    if not stored_hash or not isinstance(stored_hash, str):
+        return False
+    try:
+        scheme, iter_str, salt, expected_digest = stored_hash.split("$", 3)
+        if scheme != "pbkdf2_sha256":
+            return False
+        iterations = int(iter_str)
+        actual_digest = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            salt.encode("utf-8"),
+            iterations,
+        ).hex()
+        return hmac.compare_digest(actual_digest, expected_digest)
+    except Exception:
+        return False
+
+
+def _normalize_pj_username(raw: str) -> str:
+    clean = (raw or "").strip()
+    if not PJ_USERNAME_RE.match(clean):
+        raise HTTPException(
+            status_code=400,
+            detail="Username PJ harus 3-50 karakter (huruf, angka, titik, garis bawah, atau strip)",
+        )
+    normalized = clean.lower()
+    if normalized == ADMIN_USERNAME.strip().lower():
+        raise HTTPException(status_code=400, detail="Username ini sudah dipakai oleh Admin")
+    return normalized
 
 
 class CourseORM(Base):
@@ -61,6 +109,17 @@ class TaskORM(Base):
     week = Column(Integer, nullable=False, index=True)
     deadline = Column(DateTime(timezone=True), nullable=False, index=True)
     image_urls = Column(JSON, default=list)
+    created_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class PjAccountORM(Base):
+    __tablename__ = "pj_accounts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True)
+    username = Column(String(80), nullable=False)
+    full_name = Column(String(150), nullable=True)
+    password_hash = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=True)
 
 
@@ -342,6 +401,7 @@ class DatabaseAdapter:
         if _ensure_sqlalchemy() and _sa_session_local:
             db: Session = _sa_session_local()
             try:
+                db.query(PjAccountORM).filter(PjAccountORM.course_id == course_id).delete()
                 db.query(TaskORM).filter(TaskORM.course_id == course_id).delete()
                 db.query(CourseORM).filter(CourseORM.id == course_id).delete()
                 db.commit()
@@ -349,8 +409,244 @@ class DatabaseAdapter:
             finally:
                 db.close()
 
+        _rest_request("DELETE", "pj_accounts", params={"course_id": f"eq.{course_id}"}, prefer="return=representation")
         _rest_request("DELETE", "tasks", params={"course_id": f"eq.{course_id}"}, prefer="return=representation")
         _rest_request("DELETE", "courses", params={"id": f"eq.{course_id}"}, prefer="return=representation")
+
+    @staticmethod
+    def _serialize_pj_public(row: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "id": row["id"],
+            "course_id": row["course_id"],
+            "username": row["username"],
+            "full_name": row.get("full_name"),
+            "created_at": row.get("created_at"),
+        }
+
+    @staticmethod
+    def list_pj_accounts() -> list[dict[str, Any]]:
+        if _ensure_sqlalchemy() and _sa_session_local:
+            db: Session = _sa_session_local()
+            try:
+                rows = (
+                    db.query(PjAccountORM)
+                    .order_by(PjAccountORM.created_at.desc(), PjAccountORM.id.desc())
+                    .all()
+                )
+                return [
+                    {
+                        "id": r.id,
+                        "course_id": r.course_id,
+                        "username": r.username,
+                        "full_name": r.full_name,
+                        "created_at": r.created_at.isoformat() if r.created_at else None,
+                    }
+                    for r in rows
+                ]
+            finally:
+                db.close()
+        return (
+            _rest_request(
+                "GET",
+                "pj_accounts",
+                params={"select": "id,course_id,username,full_name,created_at", "order": "created_at.desc,id.desc"},
+            )
+            or []
+        )
+
+    @staticmethod
+    def get_pj_account(pj_id: int) -> Optional[dict[str, Any]]:
+        if _ensure_sqlalchemy() and _sa_session_local:
+            db: Session = _sa_session_local()
+            try:
+                r = db.query(PjAccountORM).filter(PjAccountORM.id == pj_id).first()
+                if not r:
+                    return None
+                return {
+                    "id": r.id,
+                    "course_id": r.course_id,
+                    "username": r.username,
+                    "full_name": r.full_name,
+                    "created_at": r.created_at.isoformat() if r.created_at else None,
+                }
+            finally:
+                db.close()
+        rows = (
+            _rest_request(
+                "GET",
+                "pj_accounts",
+                params={"id": f"eq.{pj_id}", "select": "id,course_id,username,full_name,created_at"},
+            )
+            or []
+        )
+        return rows[0] if rows else None
+
+    @staticmethod
+    def get_pj_account_by_username(username: str) -> Optional[dict[str, Any]]:
+        clean = (username or "").strip().lower()
+        if not clean:
+            return None
+        if _ensure_sqlalchemy() and _sa_session_local:
+            db: Session = _sa_session_local()
+            try:
+                r = db.query(PjAccountORM).filter(func.lower(PjAccountORM.username) == clean).first()
+                if not r:
+                    return None
+                return {
+                    "id": r.id,
+                    "course_id": r.course_id,
+                    "username": r.username,
+                    "full_name": r.full_name,
+                    "password_hash": r.password_hash,
+                    "created_at": r.created_at.isoformat() if r.created_at else None,
+                }
+            finally:
+                db.close()
+        rows = (
+            _rest_request(
+                "GET",
+                "pj_accounts",
+                params={"username": f"eq.{clean}", "select": "*"},
+            )
+            or []
+        )
+        return rows[0] if rows else None
+
+    @staticmethod
+    def create_pj_account(
+        course_id: int,
+        username: str,
+        password_hash: str,
+        full_name: Optional[str],
+    ) -> dict[str, Any]:
+        clean_full_name = full_name.strip() if full_name and full_name.strip() else None
+        if _ensure_sqlalchemy() and _sa_session_local:
+            db: Session = _sa_session_local()
+            try:
+                existing = db.query(PjAccountORM).filter(func.lower(PjAccountORM.username) == username).first()
+                if existing:
+                    raise HTTPException(status_code=400, detail="Username sudah digunakan")
+                pj = PjAccountORM(
+                    course_id=course_id,
+                    username=username,
+                    full_name=clean_full_name,
+                    password_hash=password_hash,
+                    created_at=now_wib(),
+                )
+                db.add(pj)
+                db.commit()
+                db.refresh(pj)
+                return {
+                    "id": pj.id,
+                    "course_id": pj.course_id,
+                    "username": pj.username,
+                    "full_name": pj.full_name,
+                    "created_at": pj.created_at.isoformat() if pj.created_at else None,
+                }
+            finally:
+                db.close()
+
+        existing = _rest_request("GET", "pj_accounts", params={"username": f"eq.{username}", "select": "id"}) or []
+        if existing:
+            raise HTTPException(status_code=400, detail="Username sudah digunakan")
+        rows = _rest_request(
+            "POST",
+            "pj_accounts",
+            json_body={
+                "course_id": course_id,
+                "username": username,
+                "full_name": clean_full_name,
+                "password_hash": password_hash,
+            },
+            prefer="return=representation",
+        )
+        return DatabaseAdapter._serialize_pj_public(rows[0])
+
+    @staticmethod
+    def update_pj_account(
+        pj_id: int,
+        course_id: int,
+        username: str,
+        full_name: Optional[str],
+        password_hash: Optional[str] = None,
+    ) -> dict[str, Any]:
+        clean_full_name = full_name.strip() if full_name and full_name.strip() else None
+        if _ensure_sqlalchemy() and _sa_session_local:
+            db: Session = _sa_session_local()
+            try:
+                pj = db.query(PjAccountORM).filter(PjAccountORM.id == pj_id).first()
+                if not pj:
+                    raise HTTPException(status_code=404, detail="Akun PJ tidak ditemukan")
+                dup = (
+                    db.query(PjAccountORM)
+                    .filter(func.lower(PjAccountORM.username) == username, PjAccountORM.id != pj_id)
+                    .first()
+                )
+                if dup:
+                    raise HTTPException(status_code=400, detail="Username sudah digunakan")
+                pj.course_id = course_id
+                pj.username = username
+                pj.full_name = clean_full_name
+                if password_hash:
+                    pj.password_hash = password_hash
+                db.commit()
+                db.refresh(pj)
+                return {
+                    "id": pj.id,
+                    "course_id": pj.course_id,
+                    "username": pj.username,
+                    "full_name": pj.full_name,
+                    "created_at": pj.created_at.isoformat() if pj.created_at else None,
+                }
+            finally:
+                db.close()
+
+        existing = DatabaseAdapter.get_pj_account(pj_id)
+        if not existing:
+            raise HTTPException(status_code=404, detail="Akun PJ tidak ditemukan")
+        dup = (
+            _rest_request(
+                "GET",
+                "pj_accounts",
+                params={"username": f"eq.{username}", "id": f"neq.{pj_id}", "select": "id"},
+            )
+            or []
+        )
+        if dup:
+            raise HTTPException(status_code=400, detail="Username sudah digunakan")
+        patch_body: dict[str, Any] = {
+            "course_id": course_id,
+            "username": username,
+            "full_name": clean_full_name,
+        }
+        if password_hash:
+            patch_body["password_hash"] = password_hash
+        rows = _rest_request(
+            "PATCH",
+            "pj_accounts",
+            params={"id": f"eq.{pj_id}"},
+            json_body=patch_body,
+            prefer="return=representation",
+        )
+        return DatabaseAdapter._serialize_pj_public(rows[0])
+
+    @staticmethod
+    def delete_pj_account(pj_id: int) -> None:
+        if _ensure_sqlalchemy() and _sa_session_local:
+            db: Session = _sa_session_local()
+            try:
+                pj = db.query(PjAccountORM).filter(PjAccountORM.id == pj_id).first()
+                if not pj:
+                    raise HTTPException(status_code=404, detail="Akun PJ tidak ditemukan")
+                db.delete(pj)
+                db.commit()
+                return
+            finally:
+                db.close()
+        existing = DatabaseAdapter.get_pj_account(pj_id)
+        if not existing:
+            raise HTTPException(status_code=404, detail="Akun PJ tidak ditemukan")
+        _rest_request("DELETE", "pj_accounts", params={"id": f"eq.{pj_id}"}, prefer="return=representation")
 
     @staticmethod
     def list_raw_tasks(course_id: Optional[int] = None, week: Optional[int] = None) -> list[dict[str, Any]]:
@@ -516,7 +812,19 @@ def enrich_task(task: dict[str, Any], courses_by_id: dict[int, dict[str, Any]], 
     }
 
 
-def require_admin(authorization: Optional[str] = Header(default=None)) -> str:
+def enrich_pj_account(pj: dict[str, Any], courses_by_id: dict[int, dict[str, Any]]) -> dict[str, Any]:
+    course = courses_by_id.get(pj["course_id"], {})
+    return {
+        "id": pj["id"],
+        "course_id": pj["course_id"],
+        "course_name": course.get("name", "Mata Kuliah"),
+        "username": pj["username"],
+        "full_name": pj.get("full_name"),
+        "created_at": pj.get("created_at"),
+    }
+
+
+def get_current_user(authorization: Optional[str] = Header(default=None)) -> dict[str, Any]:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -529,7 +837,65 @@ def require_admin(authorization: Optional[str] = Header(default=None)) -> str:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sesi login telah berakhir")
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token tidak valid")
-    return str(payload.get("sub", "admin"))
+
+    role = str(payload.get("role", "admin"))
+    if role == "admin":
+        return {
+            "username": str(payload.get("sub", ADMIN_USERNAME)),
+            "role": "admin",
+            "pj_id": None,
+            "course_id": None,
+            "course_name": None,
+            "full_name": "Admin",
+        }
+
+    if role == "pj":
+        pj_id_raw = payload.get("pj_id")
+        try:
+            pj_id = int(pj_id_raw)
+        except Exception:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token PJ tidak valid")
+
+        pj = DatabaseAdapter.get_pj_account(pj_id)
+        if not pj:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Akun PJ tidak lagi aktif atau telah dihapus",
+            )
+        course = DatabaseAdapter.get_course(int(pj["course_id"]))
+        if not course:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Mata kuliah untuk akun PJ tidak ditemukan",
+            )
+        return {
+            "username": pj["username"],
+            "role": "pj",
+            "pj_id": pj["id"],
+            "course_id": int(pj["course_id"]),
+            "course_name": course["name"],
+            "full_name": pj.get("full_name"),
+        }
+
+    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Peran autentikasi tidak valid")
+
+
+def require_admin(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    if user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Akses ditolak: fitur ini khusus Admin",
+        )
+    return user
+
+
+def require_task_manager(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    if user.get("role") not in ("admin", "pj"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Akses ditolak untuk peran ini",
+        )
+    return user
 
 
 class LoginRequest(BaseModel):
@@ -549,6 +915,20 @@ class TaskPayload(BaseModel):
     deadline: str
     description: Optional[str] = None
     image_urls: list[str] = Field(default_factory=list)
+
+
+class PjCreatePayload(BaseModel):
+    course_id: int
+    username: str = Field(..., min_length=3, max_length=50)
+    password: str = Field(..., min_length=6, max_length=128)
+    full_name: Optional[str] = Field(default=None, max_length=150)
+
+
+class PjUpdatePayload(BaseModel):
+    course_id: int
+    username: str = Field(..., min_length=3, max_length=50)
+    full_name: Optional[str] = Field(default=None, max_length=150)
+    password: Optional[str] = Field(default=None, max_length=128)
 
 
 app = FastAPI(title="KelolaKuliah API", version="1.0.0")
@@ -582,31 +962,71 @@ def health_check() -> dict[str, Any]:
 
 
 @router.post("/auth/login")
-def admin_login(body: LoginRequest) -> dict[str, Any]:
-    if body.username != ADMIN_USERNAME or body.password != ADMIN_PASSWORD:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Username atau password salah")
+def login(body: LoginRequest) -> dict[str, Any]:
+    clean_username = body.username.strip()
     now_utc = datetime.now(timezone.utc)
-    token = jwt.encode(
-        {
-            "sub": body.username,
+
+    if hmac.compare_digest(clean_username, ADMIN_USERNAME) and hmac.compare_digest(body.password, ADMIN_PASSWORD):
+        token = jwt.encode(
+            {
+                "sub": clean_username,
+                "role": "admin",
+                "iat": now_utc,
+                "exp": now_utc + timedelta(hours=JWT_EXPIRE_HOURS),
+            },
+            JWT_SECRET_KEY,
+            algorithm=JWT_ALGORITHM,
+        )
+        return {
+            "access_token": token,
+            "token_type": "bearer",
+            "username": clean_username,
             "role": "admin",
-            "iat": now_utc,
-            "exp": now_utc + timedelta(hours=JWT_EXPIRE_HOURS),
-        },
-        JWT_SECRET_KEY,
-        algorithm=JWT_ALGORITHM,
-    )
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "username": body.username,
-        "expires_in_hours": JWT_EXPIRE_HOURS,
-    }
+            "pj_id": None,
+            "course_id": None,
+            "course_name": None,
+            "full_name": "Admin",
+            "expires_in_hours": JWT_EXPIRE_HOURS,
+        }
+
+    pj = DatabaseAdapter.get_pj_account_by_username(clean_username.lower())
+    if pj and _verify_password(body.password, pj.get("password_hash", "")):
+        course = DatabaseAdapter.get_course(int(pj["course_id"]))
+        if not course:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Mata kuliah untuk akun PJ tidak ditemukan",
+            )
+        token = jwt.encode(
+            {
+                "sub": pj["username"],
+                "role": "pj",
+                "pj_id": pj["id"],
+                "course_id": int(pj["course_id"]),
+                "iat": now_utc,
+                "exp": now_utc + timedelta(hours=JWT_EXPIRE_HOURS),
+            },
+            JWT_SECRET_KEY,
+            algorithm=JWT_ALGORITHM,
+        )
+        return {
+            "access_token": token,
+            "token_type": "bearer",
+            "username": pj["username"],
+            "role": "pj",
+            "pj_id": pj["id"],
+            "course_id": int(pj["course_id"]),
+            "course_name": course["name"],
+            "full_name": pj.get("full_name"),
+            "expires_in_hours": JWT_EXPIRE_HOURS,
+        }
+
+    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Username atau password salah")
 
 
 @router.get("/auth/verify")
-def verify_auth(username: str = Depends(require_admin)) -> dict[str, Any]:
-    return {"authenticated": True, "username": username}
+def verify_auth(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    return {"authenticated": True, **user}
 
 
 @router.get("/courses")
@@ -615,19 +1035,70 @@ def list_courses() -> list[dict[str, Any]]:
 
 
 @router.post("/courses", status_code=status.HTTP_201_CREATED)
-def create_course(body: CoursePayload, _: str = Depends(require_admin)) -> dict[str, Any]:
+def create_course(body: CoursePayload, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     return DatabaseAdapter.create_course(body.name, body.code)
 
 
 @router.put("/courses/{course_id}")
-def update_course(course_id: int, body: CoursePayload, _: str = Depends(require_admin)) -> dict[str, Any]:
+def update_course(course_id: int, body: CoursePayload, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     return DatabaseAdapter.update_course(course_id, body.name, body.code)
 
 
 @router.delete("/courses/{course_id}")
-def delete_course(course_id: int, _: str = Depends(require_admin)) -> dict[str, Any]:
+def delete_course(course_id: int, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
     DatabaseAdapter.delete_course(course_id)
     return {"deleted": True, "id": course_id}
+
+
+@router.get("/pj-accounts")
+def list_pj_accounts(_: dict[str, Any] = Depends(require_admin)) -> list[dict[str, Any]]:
+    courses = DatabaseAdapter.list_courses()
+    courses_by_id = {c["id"]: c for c in courses}
+    rows = DatabaseAdapter.list_pj_accounts()
+    return [enrich_pj_account(row, courses_by_id) for row in rows]
+
+
+@router.post("/pj-accounts", status_code=status.HTTP_201_CREATED)
+def create_pj_account(body: PjCreatePayload, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    course = DatabaseAdapter.get_course(body.course_id)
+    if not course:
+        raise HTTPException(status_code=404, detail="Mata kuliah tidak ditemukan")
+    normalized_username = _normalize_pj_username(body.username)
+    password_hash = _hash_password(body.password)
+    created = DatabaseAdapter.create_pj_account(
+        course_id=body.course_id,
+        username=normalized_username,
+        password_hash=password_hash,
+        full_name=body.full_name,
+    )
+    return enrich_pj_account(created, {course["id"]: course})
+
+
+@router.put("/pj-accounts/{pj_id}")
+def update_pj_account(pj_id: int, body: PjUpdatePayload, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    course = DatabaseAdapter.get_course(body.course_id)
+    if not course:
+        raise HTTPException(status_code=404, detail="Mata kuliah tidak ditemukan")
+    normalized_username = _normalize_pj_username(body.username)
+    password_hash: Optional[str] = None
+    if body.password is not None and body.password != "":
+        if len(body.password) < 6:
+            raise HTTPException(status_code=400, detail="Password baru minimal 6 karakter")
+        password_hash = _hash_password(body.password)
+    updated = DatabaseAdapter.update_pj_account(
+        pj_id=pj_id,
+        course_id=body.course_id,
+        username=normalized_username,
+        full_name=body.full_name,
+        password_hash=password_hash,
+    )
+    return enrich_pj_account(updated, {course["id"]: course})
+
+
+@router.delete("/pj-accounts/{pj_id}")
+def delete_pj_account(pj_id: int, _: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
+    DatabaseAdapter.delete_pj_account(pj_id)
+    return {"deleted": True, "id": pj_id}
 
 
 @router.get("/tasks")
@@ -647,7 +1118,12 @@ def list_tasks(
 
 
 @router.post("/tasks", status_code=status.HTTP_201_CREATED)
-def create_task(body: TaskPayload, _: str = Depends(require_admin)) -> dict[str, Any]:
+def create_task(body: TaskPayload, user: dict[str, Any] = Depends(require_task_manager)) -> dict[str, Any]:
+    if user.get("role") == "pj" and body.course_id != user.get("course_id"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Akun PJ hanya dapat menambahkan tugas untuk mata kuliah {user.get('course_name')}",
+        )
     course = DatabaseAdapter.get_course(body.course_id)
     if not course:
         raise HTTPException(status_code=404, detail="Mata kuliah tidak ditemukan")
@@ -670,10 +1146,17 @@ def create_task(body: TaskPayload, _: str = Depends(require_admin)) -> dict[str,
 
 
 @router.put("/tasks/{task_id}")
-def update_task(task_id: int, body: TaskPayload, _: str = Depends(require_admin)) -> dict[str, Any]:
+def update_task(task_id: int, body: TaskPayload, user: dict[str, Any] = Depends(require_task_manager)) -> dict[str, Any]:
     existing = DatabaseAdapter.get_task(task_id)
     if not existing:
         raise HTTPException(status_code=404, detail="Tugas tidak ditemukan")
+    if user.get("role") == "pj" and (
+        existing["course_id"] != user.get("course_id") or body.course_id != user.get("course_id")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Akun PJ hanya dapat mengubah tugas untuk mata kuliah {user.get('course_name')}",
+        )
     course = DatabaseAdapter.get_course(body.course_id)
     if not course:
         raise HTTPException(status_code=404, detail="Mata kuliah tidak ditemukan")
@@ -702,10 +1185,15 @@ def update_task(task_id: int, body: TaskPayload, _: str = Depends(require_admin)
 
 
 @router.delete("/tasks/{task_id}")
-def delete_task(task_id: int, _: str = Depends(require_admin)) -> dict[str, Any]:
+def delete_task(task_id: int, user: dict[str, Any] = Depends(require_task_manager)) -> dict[str, Any]:
     existing = DatabaseAdapter.get_task(task_id)
     if not existing:
         raise HTTPException(status_code=404, detail="Tugas tidak ditemukan")
+    if user.get("role") == "pj" and existing["course_id"] != user.get("course_id"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Akun PJ hanya dapat menghapus tugas untuk mata kuliah {user.get('course_name')}",
+        )
     _delete_storage_urls(_normalize_image_urls(existing.get("image_urls")))
     DatabaseAdapter.delete_task(task_id)
     return {"deleted": True, "id": task_id}
@@ -749,7 +1237,7 @@ async def _upload_single_file(upload: UploadFile) -> str:
 async def upload_images(
     file: Optional[UploadFile] = File(default=None),
     files: Optional[list[UploadFile]] = File(default=None),
-    _: str = Depends(require_admin),
+    _: dict[str, Any] = Depends(require_task_manager),
 ) -> dict[str, Any]:
     incoming: list[UploadFile] = []
     if file is not None:

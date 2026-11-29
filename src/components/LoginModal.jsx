@@ -21,7 +21,15 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
     setLoading(true);
     try {
       const data = await api.login(username.trim(), password);
-      onLoginSuccess(data.access_token, data.username);
+      onLoginSuccess({
+        token: data.access_token,
+        username: data.username,
+        role: data.role || 'admin',
+        pjId: data.pj_id ?? null,
+        courseId: data.course_id ?? null,
+        courseName: data.course_name ?? null,
+        fullName: data.full_name ?? null,
+      });
       setUsername('');
       setPassword('');
     } catch (err) {
@@ -60,10 +68,10 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
             <CheckSquare className="w-5 h-5" aria-hidden="true" />
           </div>
           <h2 id="login-modal-title" className="text-xl font-bold text-[#141816]">
-            Login Admin
+            Login Admin / PJ
           </h2>
           <p className="text-sm text-[#4A524D] mt-1">
-            Masuk untuk mengelola mata kuliah dan tugas kuliah.
+            Masuk sebagai Admin atau Penanggung Jawab (PJ) mata kuliah.
           </p>
         </div>
 
@@ -89,7 +97,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
               autoFocus
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="Masukkan username admin"
+              placeholder="Masukkan username"
               className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border border-[#868E88] text-sm text-[#141816] placeholder-[#59635D] focus:border-[#165B3A]"
             />
           </div>
@@ -106,7 +114,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Masukkan password admin"
+                placeholder="Masukkan password"
                 className="w-full min-h-[44px] pl-3.5 pr-12 py-2.5 rounded-lg border border-[#868E88] text-sm text-[#141816] placeholder-[#59635D] focus:border-[#165B3A]"
               />
               <button
@@ -137,7 +145,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
             ) : (
               <>
                 <Lock className="w-4 h-4" aria-hidden="true" />
-                <span>Masuk sebagai Admin</span>
+                <span>Masuk</span>
               </>
             )}
           </button>
