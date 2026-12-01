@@ -19,6 +19,12 @@
       ]
     }
   ],
+  "crons": [
+    {
+      "path": "/api/schedule/cron",
+      "schedule": "0 0 * * 1"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",

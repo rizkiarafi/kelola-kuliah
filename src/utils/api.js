@@ -144,4 +144,15 @@ export const api = {
     }
     return request('/upload', { method: 'POST', body: formData });
   },
+  getSchedule: (classCode = '1IA06') => {
+    const params = new URLSearchParams();
+    if (classCode) params.set('class_code', classCode);
+    const qs = params.toString();
+    return request(`/schedule${qs ? `?${qs}` : ''}`);
+  },
+  syncSchedule: ({ force = false, classCode = '1IA06' } = {}) =>
+    request('/schedule/sync', {
+      method: 'POST',
+      body: JSON.stringify({ class_code: classCode, force }),
+    }),
 };
