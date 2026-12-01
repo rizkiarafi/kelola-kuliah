@@ -1,22 +1,24 @@
 import base64
 import hashlib
 import hmac
+import html as html_lib
 import json
 import os
 import re
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
+from html.parser import HTMLParser
 from typing import Any, Optional
 from zoneinfo import ZoneInfo
 
 import httpx
 import jwt
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI, File, Header, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from sqlalchemy import JSON, Column, DateTime, ForeignKey, Integer, String, Text, create_engine, func, text
+from sqlalchemy import Boolean, JSON, Column, DateTime, ForeignKey, Integer, String, Text, create_engine, func, text
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 load_dotenv()
@@ -38,6 +40,15 @@ DATABASE_URL = os.getenv("DATABASE_URL", "")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 BACKEND_RPC_SECRET = os.getenv("BACKEND_RPC_SECRET", "").strip()
+FIRECRAWL_API_KEY = os.getenv("FIRECRAWL_API_KEY", "").strip()
+CRON_SECRET = os.getenv("CRON_SECRET", "").strip()
+DEFAULT_SCHEDULE_CLASS = "1IA06"
+DEFAULT_SCHEDULE_SOURCE_URL = os.getenv(
+    "SCHEDULE_SOURCE_URL",
+    "https://baak.gunadarma.ac.id/jadwal/cariJadKul?_token=w6XtPXCkm9Q18xF541TITNm3dvpVMeK2yO2tscJF&teks=1ia06",
+).strip()
+SCHEDULE_WEEKLY_TTL = timedelta(days=7)
+SCHEDULE_CRON_TOLERANCE = timedelta(hours=1)
 STORAGE_BUCKET = "task-images"
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 ALLOWED_IMAGE_TYPES = {
@@ -159,6 +170,39 @@ class PjAccountORM(Base):
     full_name = Column(String(150), nullable=True)
     password_hash = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class ScheduleMetadataORM(Base):
+    __tablename__ = "schedule_metadata"
+
+    class_code = Column(String(32), primary_key=True)
+    semester = Column(String(150), nullable=False)
+    effective_date = Column(String(80), nullable=True)
+    note = Column(Text, nullable=True)
+    source_url = Column(Text, nullable=False)
+    last_scraped_at = Column(DateTime(timezone=True), nullable=False)
+    next_scrape_at = Column(DateTime(timezone=True), nullable=False)
+    scrape_source = Column(String(80), nullable=False, default="firecrawl")
+    scrape_status = Column(String(32), nullable=False, default="ok")
+    last_error = Column(Text, nullable=True)
+    updated_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class ClassScheduleORM(Base):
+    __tablename__ = "class_schedules"
+
+    id = Column(Integer, primary_key=True, index=True)
+    class_code = Column(String(32), nullable=False, default=DEFAULT_SCHEDULE_CLASS, index=True)
+    day_name = Column(String(32), nullable=False)
+    day_order = Column(Integer, nullable=False)
+    course_name = Column(String(200), nullable=False)
+    time_slot = Column(String(32), nullable=False)
+    start_period = Column(Integer, nullable=False)
+    room = Column(String(50), nullable=False)
+    lecturer = Column(String(200), nullable=False)
+    sort_order = Column(Integer, nullable=False, default=0)
+    is_active = Column(Boolean, nullable=False, default=True)
+    updated_at = Column(DateTime(timezone=True), nullable=True)
 
 
 # Resilient database state: attempts SQLAlchemy first if reachable, otherwise falls back to Supabase REST API.
@@ -917,6 +961,248 @@ class DatabaseAdapter:
                 db.close()
         _rest_request("DELETE", "tasks", params={"id": f"eq.{task_id}"}, prefer="return=representation")
 
+    @staticmethod
+    def get_schedule(class_code: str = DEFAULT_SCHEDULE_CLASS) -> dict[str, Any]:
+        clean_code = (class_code or DEFAULT_SCHEDULE_CLASS).strip().upper()
+        if _ensure_sqlalchemy() and _sa_session_local:
+            db: Session = _sa_session_local()
+            try:
+                meta = db.query(ScheduleMetadataORM).filter(ScheduleMetadataORM.class_code == clean_code).first()
+                rows = (
+                    db.query(ClassScheduleORM)
+                    .filter(ClassScheduleORM.class_code == clean_code, ClassScheduleORM.is_active.is_(True))
+                    .order_by(ClassScheduleORM.day_order.asc(), ClassScheduleORM.start_period.asc(), ClassScheduleORM.sort_order.asc())
+                    .all()
+                )
+                meta_dict = (
+                    {
+                        "class_code": meta.class_code,
+                        "semester": meta.semester,
+                        "effective_date": meta.effective_date,
+                        "note": meta.note,
+                        "source_url": meta.source_url,
+                        "last_scraped_at": meta.last_scraped_at.isoformat() if meta.last_scraped_at else None,
+                        "next_scrape_at": meta.next_scrape_at.isoformat() if meta.next_scrape_at else None,
+                        "scrape_source": meta.scrape_source,
+                        "scrape_status": meta.scrape_status,
+                        "last_error": meta.last_error,
+                    }
+                    if meta
+                    else None
+                )
+                items = [
+                    {
+                        "id": r.id,
+                        "class_code": r.class_code,
+                        "day_name": r.day_name,
+                        "day_order": r.day_order,
+                        "course_name": r.course_name,
+                        "time_slot": r.time_slot,
+                        "start_period": r.start_period,
+                        "room": r.room,
+                        "lecturer": r.lecturer,
+                        "sort_order": r.sort_order,
+                    }
+                    for r in rows
+                ]
+                return {"meta": meta_dict, "items": items}
+            finally:
+                db.close()
+
+        meta_rows = (
+            _rest_request(
+                "GET",
+                "schedule_metadata",
+                params={"class_code": f"eq.{clean_code}", "select": "*"},
+            )
+            or []
+        )
+        item_rows = (
+            _rest_request(
+                "GET",
+                "class_schedules",
+                params={
+                    "class_code": f"eq.{clean_code}",
+                    "is_active": "eq.true",
+                    "select": "id,class_code,day_name,day_order,course_name,time_slot,start_period,room,lecturer,sort_order",
+                    "order": "day_order.asc,start_period.asc,sort_order.asc",
+                },
+            )
+            or []
+        )
+        return {
+            "meta": meta_rows[0] if meta_rows else None,
+            "items": item_rows,
+        }
+
+    @staticmethod
+    def replace_schedule(
+        class_code: str,
+        semester: str,
+        effective_date: Optional[str],
+        note: Optional[str],
+        source_url: str,
+        scrape_source: str,
+        scraped_at: datetime,
+        next_scrape_at: datetime,
+        items: list[dict[str, Any]],
+    ) -> int:
+        clean_code = (class_code or DEFAULT_SCHEDULE_CLASS).strip().upper()
+        if _ensure_sqlalchemy() and _sa_session_local:
+            db: Session = _sa_session_local()
+            try:
+                meta = db.query(ScheduleMetadataORM).filter(ScheduleMetadataORM.class_code == clean_code).first()
+                if meta:
+                    meta.semester = semester
+                    meta.effective_date = effective_date
+                    meta.note = note
+                    meta.source_url = source_url
+                    meta.last_scraped_at = scraped_at
+                    meta.next_scrape_at = next_scrape_at
+                    meta.scrape_source = scrape_source
+                    meta.scrape_status = "ok"
+                    meta.last_error = None
+                    meta.updated_at = now_wib()
+                else:
+                    db.add(
+                        ScheduleMetadataORM(
+                            class_code=clean_code,
+                            semester=semester,
+                            effective_date=effective_date,
+                            note=note,
+                            source_url=source_url,
+                            last_scraped_at=scraped_at,
+                            next_scrape_at=next_scrape_at,
+                            scrape_source=scrape_source,
+                            scrape_status="ok",
+                            last_error=None,
+                            updated_at=now_wib(),
+                        )
+                    )
+                db.query(ClassScheduleORM).filter(
+                    ClassScheduleORM.class_code == clean_code,
+                    ClassScheduleORM.is_active.is_(True),
+                ).update({"is_active": False, "updated_at": now_wib()})
+                for idx, item in enumerate(items):
+                    db.add(
+                        ClassScheduleORM(
+                            class_code=clean_code,
+                            day_name=item["day_name"],
+                            day_order=item["day_order"],
+                            course_name=item["course_name"],
+                            time_slot=item["time_slot"],
+                            start_period=item["start_period"],
+                            room=item["room"],
+                            lecturer=item["lecturer"],
+                            sort_order=item.get("sort_order", idx),
+                            is_active=True,
+                            updated_at=now_wib(),
+                        )
+                    )
+                db.commit()
+                return len(items)
+            finally:
+                db.close()
+
+        if BACKEND_RPC_SECRET:
+            count = _rest_request(
+                "POST",
+                "rpc/schedule_rpc_replace",
+                json_body={
+                    "p_secret": BACKEND_RPC_SECRET,
+                    "p_class_code": clean_code,
+                    "p_semester": semester,
+                    "p_effective_date": effective_date,
+                    "p_note": note,
+                    "p_source_url": source_url,
+                    "p_scrape_source": scrape_source,
+                    "p_scraped_at": scraped_at.isoformat(),
+                    "p_next_scrape_at": next_scrape_at.isoformat(),
+                    "p_items": items,
+                },
+            )
+            return int(count or len(items))
+
+        _rest_request(
+            "POST",
+            "schedule_metadata",
+            json_body={
+                "class_code": clean_code,
+                "semester": semester,
+                "effective_date": effective_date,
+                "note": note,
+                "source_url": source_url,
+                "last_scraped_at": scraped_at.isoformat(),
+                "next_scrape_at": next_scrape_at.isoformat(),
+                "scrape_source": scrape_source,
+                "scrape_status": "ok",
+                "last_error": None,
+            },
+            prefer="resolution=merge-duplicates,return=representation",
+        )
+        _rest_request(
+            "PATCH",
+            "class_schedules",
+            params={"class_code": f"eq.{clean_code}", "is_active": "eq.true"},
+            json_body={"is_active": False},
+        )
+        if items:
+            _rest_request(
+                "POST",
+                "class_schedules",
+                json_body=[
+                    {
+                        "class_code": clean_code,
+                        "day_name": item["day_name"],
+                        "day_order": item["day_order"],
+                        "course_name": item["course_name"],
+                        "time_slot": item["time_slot"],
+                        "start_period": item["start_period"],
+                        "room": item["room"],
+                        "lecturer": item["lecturer"],
+                        "sort_order": item.get("sort_order", idx),
+                        "is_active": True,
+                    }
+                    for idx, item in enumerate(items)
+                ],
+                prefer="return=representation",
+            )
+        return len(items)
+
+    @staticmethod
+    def record_schedule_error(class_code: str, error_message: str) -> None:
+        clean_code = (class_code or DEFAULT_SCHEDULE_CLASS).strip().upper()
+        truncated = (error_message or "Gagal menyinkronkan jadwal")[:500]
+        if _ensure_sqlalchemy() and _sa_session_local:
+            db: Session = _sa_session_local()
+            try:
+                meta = db.query(ScheduleMetadataORM).filter(ScheduleMetadataORM.class_code == clean_code).first()
+                if meta:
+                    meta.scrape_status = "error"
+                    meta.last_error = truncated
+                    meta.updated_at = now_wib()
+                    db.commit()
+                return
+            finally:
+                db.close()
+        if BACKEND_RPC_SECRET:
+            _rest_request(
+                "POST",
+                "rpc/schedule_rpc_record_error",
+                json_body={
+                    "p_secret": BACKEND_RPC_SECRET,
+                    "p_class_code": clean_code,
+                    "p_error": truncated,
+                },
+            )
+            return
+        _rest_request(
+            "PATCH",
+            "schedule_metadata",
+            params={"class_code": f"eq.{clean_code}"},
+            json_body={"scrape_status": "error", "last_error": truncated},
+        )
+
 
 def enrich_task(task: dict[str, Any], courses_by_id: dict[int, dict[str, Any]], current_wib: datetime) -> dict[str, Any]:
     deadline_wib = parse_wib_datetime(task["deadline"])
@@ -1381,6 +1667,530 @@ async def upload_images(
         uploaded_urls.append(await _upload_single_file(item))
 
     return {"url": uploaded_urls[0], "urls": uploaded_urls}
+
+
+DAY_ORDER_MAP = {
+    "senin": (1, "Senin"),
+    "selasa": (2, "Selasa"),
+    "rabu": (3, "Rabu"),
+    "kamis": (4, "Kamis"),
+    "jumat": (5, "Jum'at"),
+    "jum'at": (5, "Jum'at"),
+    "sabtu": (6, "Sabtu"),
+    "minggu": (7, "Minggu"),
+}
+
+
+def _normalize_day(raw_day: str) -> tuple[int, str]:
+    cleaned = re.sub(r"\s+", " ", (raw_day or "").strip())
+    key = cleaned.lower().replace("’", "'")
+    if key in DAY_ORDER_MAP:
+        return DAY_ORDER_MAP[key]
+    return (99, cleaned or "-")
+
+
+def _parse_time_slot_info(time_slot: str) -> dict[str, Any]:
+    nums = [int(n) for n in re.findall(r"\d+", time_slot or "") if 1 <= int(n) <= 14]
+    if not nums:
+        return {"start_period": 99, "end_period": 99, "start_time": None, "end_time": None, "time_range": None}
+    start_p = min(nums)
+    end_p = max(nums)
+    start_total_min = 7 * 60 + 30 + (start_p - 1) * 60
+    end_total_min = 7 * 60 + 30 + end_p * 60
+    start_time = f"{start_total_min // 60:02d}:{start_total_min % 60:02d}"
+    end_time = f"{end_total_min // 60:02d}:{end_total_min % 60:02d}"
+    return {
+        "start_period": start_p,
+        "end_period": end_p,
+        "start_time": start_time,
+        "end_time": end_time,
+        "time_range": f"{start_time} - {end_time} WIB",
+    }
+
+
+def _enrich_schedule_item(row: dict[str, Any]) -> dict[str, Any]:
+    slot_info = _parse_time_slot_info(row.get("time_slot", ""))
+    return {
+        "id": row.get("id"),
+        "class_code": row.get("class_code", DEFAULT_SCHEDULE_CLASS),
+        "day_name": row.get("day_name", ""),
+        "day_order": row.get("day_order", 99),
+        "course_name": row.get("course_name", ""),
+        "time_slot": row.get("time_slot", ""),
+        "start_period": row.get("start_period", slot_info["start_period"]),
+        "start_time": slot_info["start_time"],
+        "end_time": slot_info["end_time"],
+        "time_range": slot_info["time_range"],
+        "room": row.get("room", ""),
+        "lecturer": row.get("lecturer", ""),
+        "sort_order": row.get("sort_order", 0),
+    }
+
+
+class _BaakTableParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self._in_tr = False
+        self._in_cell = False
+        self._cell_buf: list[str] = []
+        self._row: list[str] = []
+        self.rows: list[list[str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
+        t = tag.lower()
+        if t == "tr":
+            self._in_tr = True
+            self._row = []
+        elif t in ("td", "th") and self._in_tr:
+            self._in_cell = True
+            self._cell_buf = []
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t in ("td", "th") and self._in_cell:
+            self._in_cell = False
+            text_val = re.sub(r"\s+", " ", html_lib.unescape("".join(self._cell_buf))).strip()
+            self._row.append(text_val)
+        elif t == "tr" and self._in_tr:
+            self._in_tr = False
+            if self._row:
+                self.rows.append(self._row)
+
+    def handle_data(self, data: str) -> None:
+        if self._in_cell:
+            self._cell_buf.append(data)
+
+
+def _dedupe_and_normalize_schedule_rows(raw_rows: list[dict[str, Any]], target_class: str) -> list[dict[str, Any]]:
+    seen: set[tuple[str, str, str, str, str, str]] = set()
+    normalized: list[dict[str, Any]] = []
+    for raw in raw_rows:
+        cls = (raw.get("class_code") or target_class).strip().upper()
+        if target_class and cls != target_class.upper():
+            continue
+        day_order, day_name = _normalize_day(raw.get("day_name", ""))
+        course_name = re.sub(r"\s+", " ", str(raw.get("course_name", ""))).strip()
+        course_name = course_name.replace(r"\*", "*")
+        time_slot = re.sub(r"\s+", "", str(raw.get("time_slot", ""))).strip()
+        room = re.sub(r"\s+", " ", str(raw.get("room", ""))).strip()
+        lecturer = re.sub(r"\s+", " ", str(raw.get("lecturer", ""))).strip()
+        if not course_name or not time_slot:
+            continue
+        dedupe_key = (cls, day_name, course_name, time_slot, room, lecturer)
+        if dedupe_key in seen:
+            continue
+        seen.add(dedupe_key)
+        slot_info = _parse_time_slot_info(time_slot)
+        normalized.append(
+            {
+                "class_code": cls,
+                "day_name": day_name,
+                "day_order": day_order,
+                "course_name": course_name,
+                "time_slot": time_slot,
+                "start_period": slot_info["start_period"],
+                "room": room,
+                "lecturer": lecturer,
+                "sort_order": len(normalized),
+            }
+        )
+    normalized.sort(key=lambda x: (x["day_order"], x["start_period"], x["sort_order"]))
+    for idx, item in enumerate(normalized):
+        item["sort_order"] = idx
+    return normalized
+
+
+def parse_baak_schedule(
+    html_content: Optional[str] = None,
+    markdown_content: Optional[str] = None,
+    target_class: str = DEFAULT_SCHEDULE_CLASS,
+) -> dict[str, Any]:
+    raw_rows: list[dict[str, Any]] = []
+    semester = "Jadwal Perkuliahan"
+    effective_date: Optional[str] = None
+    note: Optional[str] = None
+
+    text_source = markdown_content or ""
+    if html_content:
+        parser = _BaakTableParser()
+        parser.feed(html_content)
+        for row in parser.rows:
+            if len(row) == 6 and row[0].upper() != "KELAS":
+                raw_rows.append(
+                    {
+                        "class_code": row[0],
+                        "day_name": row[1],
+                        "course_name": row[2],
+                        "time_slot": row[3],
+                        "room": row[4],
+                        "lecturer": row[5],
+                    }
+                )
+        sem_match = re.search(r"<h[35][^>]*>\s*(Jadwal Perkuliahan[^<]+)", html_content, re.IGNORECASE)
+        if sem_match:
+            semester = re.sub(r"\s+", " ", html_lib.unescape(sem_match.group(1))).strip()
+        eff_match = re.search(r"Berlaku Mulai\s*:\s*([^<\n]+)", html_content, re.IGNORECASE)
+        if eff_match:
+            effective_date = re.sub(r"\s+", " ", html_lib.unescape(eff_match.group(1))).strip()
+        note_match = re.search(r"<p[^>]*>\s*(Tatap Muka[^<]+)</p>", html_content, re.IGNORECASE)
+        if note_match:
+            note = re.sub(r"\s+", " ", html_lib.unescape(note_match.group(1))).strip()
+
+    if not raw_rows and text_source:
+        for line in text_source.splitlines():
+            stripped = line.strip()
+            if not stripped.startswith("|") or stripped.startswith("| ---"):
+                continue
+            cells = [c.strip() for c in stripped.strip("|").split("|")]
+            if len(cells) == 6 and cells[0].upper() != "KELAS":
+                raw_rows.append(
+                    {
+                        "class_code": cells[0],
+                        "day_name": cells[1],
+                        "course_name": cells[2],
+                        "time_slot": cells[3],
+                        "room": cells[4],
+                        "lecturer": cells[5],
+                    }
+                )
+
+    if text_source:
+        if semester == "Jadwal Perkuliahan":
+            sem_md = re.search(r"#{2,6}\s*(Jadwal Perkuliahan[^\n]+)", text_source)
+            if sem_md:
+                semester = sem_md.group(1).strip()
+        if not effective_date:
+            eff_md = re.search(r"Berlaku Mulai\s*:\s*([^\n]+)", text_source, re.IGNORECASE)
+            if eff_md:
+                effective_date = eff_md.group(1).strip()
+        if not note:
+            note_md = re.search(r"(Tatap Muka[^\n]+)", text_source)
+            if note_md:
+                note = note_md.group(1).strip()
+
+    items = _dedupe_and_normalize_schedule_rows(raw_rows, target_class)
+    return {
+        "semester": semester,
+        "effective_date": effective_date,
+        "note": note,
+        "items": items,
+    }
+
+
+def _schedule_webhook_token() -> str:
+    secret_material = BACKEND_RPC_SECRET or JWT_SECRET_KEY
+    return hmac.new(
+        secret_material.encode("utf-8"),
+        b"kelola-kuliah-firecrawl-schedule-webhook-v1",
+        hashlib.sha256,
+    ).hexdigest()[:32]
+
+
+def _verify_sync_authorization(
+    authorization: Optional[str],
+    x_sync_secret: Optional[str],
+    webhook_token: Optional[str] = None,
+) -> str:
+    if webhook_token and hmac.compare_digest(webhook_token.strip(), _schedule_webhook_token()):
+        return "webhook"
+
+    if x_sync_secret:
+        clean_secret = x_sync_secret.strip()
+        if BACKEND_RPC_SECRET and hmac.compare_digest(clean_secret, BACKEND_RPC_SECRET):
+            return "rpc_secret"
+        if CRON_SECRET and hmac.compare_digest(clean_secret, CRON_SECRET):
+            return "cron_secret"
+        if hmac.compare_digest(clean_secret, _schedule_webhook_token()):
+            return "webhook"
+
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization.split(" ", 1)[1].strip()
+        if CRON_SECRET and hmac.compare_digest(token, CRON_SECRET):
+            return "vercel_cron"
+        if BACKEND_RPC_SECRET and hmac.compare_digest(token, BACKEND_RPC_SECRET):
+            return "rpc_secret"
+        user = get_current_user(authorization)
+        if user.get("role") == "admin":
+            return "admin"
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses sinkronisasi jadwal khusus Admin")
+
+    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Autentikasi sinkronisasi jadwal diperlukan")
+
+
+def _extract_content_from_webhook(payload: Any) -> tuple[Optional[str], Optional[str]]:
+    if not isinstance(payload, dict):
+        return None, None
+
+    found_html: Optional[str] = None
+    found_md: Optional[str] = None
+    stack: list[Any] = [payload]
+    visited = 0
+
+    while stack and visited < 100:
+        visited += 1
+        current = stack.pop()
+        if isinstance(current, dict):
+            for key, value in current.items():
+                lk = str(key).lower()
+                if isinstance(value, str):
+                    if lk in ("html", "rawhtml", "raw_html") and "<table" in value.lower() and not found_html:
+                        found_html = value
+                    elif lk in ("markdown", "content", "text", "body") and "|" in value and not found_md:
+                        found_md = value
+                elif isinstance(value, (dict, list)):
+                    stack.append(value)
+        elif isinstance(current, list):
+            for item in current:
+                if isinstance(item, (dict, list)):
+                    stack.append(item)
+
+    return found_html, found_md
+
+
+def _scrape_baak_via_firecrawl_api(source_url: str) -> tuple[Optional[str], Optional[str], str]:
+    if FIRECRAWL_API_KEY:
+        with httpx.Client(timeout=45.0) as client:
+            resp = client.post(
+                "https://api.firecrawl.dev/v1/scrape",
+                headers={
+                    "Authorization": f"Bearer {FIRECRAWL_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "url": source_url,
+                    "formats": ["markdown", "html"],
+                    "maxAge": 0,
+                },
+            )
+        if resp.status_code >= 400:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Firecrawl API gagal mengambil jadwal ({resp.status_code}): {resp.text[:200]}",
+            )
+        body = resp.json()
+        data = body.get("data") if isinstance(body, dict) else {}
+        return data.get("html"), data.get("markdown"), "firecrawl_api"
+
+    with httpx.Client(timeout=20.0, follow_redirects=True) as client:
+        resp = client.get(
+            source_url,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                "Accept-Language": "id-ID,id;q=0.9,en;q=0.8",
+            },
+        )
+    if resp.status_code >= 400:
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                f"BAAK mengembalikan HTTP {resp.status_code}. "
+                "Gunakan Firecrawl Monitor mingguan atau konfigurasi FIRECRAWL_API_KEY untuk scrape otomatis."
+            ),
+        )
+    return resp.text, None, "direct_http"
+
+
+class ScheduleSyncPayload(BaseModel):
+    class_code: str = Field(default=DEFAULT_SCHEDULE_CLASS, max_length=32)
+    source_url: Optional[str] = None
+    semester: Optional[str] = None
+    effective_date: Optional[str] = None
+    note: Optional[str] = None
+    html: Optional[str] = None
+    markdown: Optional[str] = None
+    items: Optional[list[dict[str, Any]]] = None
+    scrape_source: Optional[str] = None
+    force: bool = False
+
+
+def _format_schedule_response(class_code: str) -> dict[str, Any]:
+    raw = DatabaseAdapter.get_schedule(class_code)
+    meta = raw.get("meta")
+    items = [_enrich_schedule_item(row) for row in raw.get("items", [])]
+    current_wib = now_wib()
+
+    last_scraped_dt: Optional[datetime] = None
+    next_scrape_dt: Optional[datetime] = None
+    is_stale = True
+    days_until_next = 0
+
+    if meta and meta.get("last_scraped_at"):
+        try:
+            last_scraped_dt = parse_wib_datetime(meta["last_scraped_at"])
+        except Exception:
+            last_scraped_dt = None
+    if meta and meta.get("next_scrape_at"):
+        try:
+            next_scrape_dt = parse_wib_datetime(meta["next_scrape_at"])
+        except Exception:
+            next_scrape_dt = None
+    elif last_scraped_dt:
+        next_scrape_dt = last_scraped_dt + SCHEDULE_WEEKLY_TTL
+
+    if next_scrape_dt:
+        remaining = next_scrape_dt - current_wib
+        is_stale = remaining.total_seconds() <= 0
+        days_until_next = max(0, int((remaining.total_seconds() + 86399) // 86400))
+
+    return {
+        "class_code": (meta or {}).get("class_code", class_code.upper()),
+        "semester": (meta or {}).get("semester", "Jadwal Perkuliahan"),
+        "effective_date": (meta or {}).get("effective_date"),
+        "note": (meta or {}).get("note"),
+        "source_url": (meta or {}).get("source_url", DEFAULT_SCHEDULE_SOURCE_URL),
+        "last_scraped_at": last_scraped_dt.isoformat() if last_scraped_dt else None,
+        "next_scrape_at": next_scrape_dt.isoformat() if next_scrape_dt else None,
+        "scrape_source": (meta or {}).get("scrape_source", "firecrawl_mcp"),
+        "scrape_status": (meta or {}).get("scrape_status", "empty" if not items else "ok"),
+        "last_error": (meta or {}).get("last_error"),
+        "refresh_cadence_days": 7,
+        "is_stale": is_stale,
+        "days_until_next_scrape": days_until_next,
+        "total_sessions": len(items),
+        "items": items,
+    }
+
+
+def _execute_schedule_sync(
+    payload: ScheduleSyncPayload,
+    default_source: str,
+) -> dict[str, Any]:
+    class_code = (payload.class_code or DEFAULT_SCHEDULE_CLASS).strip().upper()
+    source_url = (payload.source_url or DEFAULT_SCHEDULE_SOURCE_URL).strip()
+    current_wib = now_wib()
+
+    existing = DatabaseAdapter.get_schedule(class_code)
+    meta = existing.get("meta")
+    if not payload.force and meta and meta.get("last_scraped_at") and existing.get("items"):
+        try:
+            last_dt = parse_wib_datetime(meta["last_scraped_at"])
+            elapsed = current_wib - last_dt
+            if elapsed < (SCHEDULE_WEEKLY_TTL - SCHEDULE_CRON_TOLERANCE):
+                next_dt = last_dt + SCHEDULE_WEEKLY_TTL
+                return {
+                    "synced": False,
+                    "skipped": True,
+                    "reason": "Jadwal masih dalam masa cache mingguan (7 hari).",
+                    "last_scraped_at": last_dt.isoformat(),
+                    "next_scrape_at": next_dt.isoformat(),
+                    "schedule": _format_schedule_response(class_code),
+                }
+        except Exception:
+            pass
+
+    parsed_semester = payload.semester
+    parsed_effective = payload.effective_date
+    parsed_note = payload.note
+    scrape_source = payload.scrape_source or default_source
+    items: list[dict[str, Any]] = []
+
+    try:
+        if payload.items:
+            items = _dedupe_and_normalize_schedule_rows(payload.items, class_code)
+        elif payload.html or payload.markdown:
+            parsed = parse_baak_schedule(payload.html, payload.markdown, class_code)
+            items = parsed["items"]
+            parsed_semester = parsed_semester or parsed["semester"]
+            parsed_effective = parsed_effective or parsed["effective_date"]
+            parsed_note = parsed_note or parsed["note"]
+        else:
+            scraped_html, scraped_md, detected_source = _scrape_baak_via_firecrawl_api(source_url)
+            scrape_source = payload.scrape_source or detected_source
+            parsed = parse_baak_schedule(scraped_html, scraped_md, class_code)
+            items = parsed["items"]
+            parsed_semester = parsed_semester or parsed["semester"]
+            parsed_effective = parsed_effective or parsed["effective_date"]
+            parsed_note = parsed_note or parsed["note"]
+    except HTTPException as exc:
+        DatabaseAdapter.record_schedule_error(class_code, str(exc.detail))
+        raise
+    except Exception as exc:
+        DatabaseAdapter.record_schedule_error(class_code, str(exc))
+        raise HTTPException(status_code=502, detail=f"Gagal memproses jadwal BAAK: {exc}")
+
+    if not items:
+        err_msg = f"Tidak ditemukan baris jadwal untuk kelas {class_code} pada halaman BAAK."
+        DatabaseAdapter.record_schedule_error(class_code, err_msg)
+        raise HTTPException(status_code=422, detail=err_msg)
+
+    next_scrape = current_wib + SCHEDULE_WEEKLY_TTL
+    saved_count = DatabaseAdapter.replace_schedule(
+        class_code=class_code,
+        semester=parsed_semester or (meta or {}).get("semester") or "Jadwal Perkuliahan",
+        effective_date=parsed_effective or (meta or {}).get("effective_date"),
+        note=parsed_note or (meta or {}).get("note"),
+        source_url=source_url,
+        scrape_source=scrape_source,
+        scraped_at=current_wib,
+        next_scrape_at=next_scrape,
+        items=items,
+    )
+    return {
+        "synced": True,
+        "skipped": False,
+        "saved_count": saved_count,
+        "last_scraped_at": current_wib.isoformat(),
+        "next_scrape_at": next_scrape.isoformat(),
+        "schedule": _format_schedule_response(class_code),
+    }
+
+
+@router.get("/schedule")
+def get_schedule(class_code: str = Query(default=DEFAULT_SCHEDULE_CLASS, max_length=32)) -> dict[str, Any]:
+    return _format_schedule_response(class_code)
+
+
+@router.post("/schedule/sync")
+def sync_schedule(
+    body: Optional[ScheduleSyncPayload] = None,
+    authorization: Optional[str] = Header(default=None),
+    x_sync_secret: Optional[str] = Header(default=None),
+) -> dict[str, Any]:
+    auth_mode = _verify_sync_authorization(authorization, x_sync_secret)
+    payload = body or ScheduleSyncPayload()
+    return _execute_schedule_sync(payload, default_source=f"sync_{auth_mode}")
+
+
+@router.get("/schedule/cron")
+def cron_sync_schedule(
+    force: bool = Query(default=False),
+    authorization: Optional[str] = Header(default=None),
+    x_sync_secret: Optional[str] = Header(default=None),
+) -> dict[str, Any]:
+    _verify_sync_authorization(authorization, x_sync_secret)
+    payload = ScheduleSyncPayload(force=force, scrape_source="vercel_cron_weekly")
+    return _execute_schedule_sync(payload, default_source="vercel_cron_weekly")
+
+
+@router.post("/schedule/webhook")
+async def firecrawl_schedule_webhook(
+    request: Request,
+    token: Optional[str] = Query(default=None),
+    x_webhook_token: Optional[str] = Header(default=None),
+    x_sync_secret: Optional[str] = Header(default=None),
+) -> dict[str, Any]:
+    _verify_sync_authorization(None, x_sync_secret, webhook_token=token or x_webhook_token)
+    try:
+        raw_body = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Payload webhook harus berupa JSON valid")
+
+    html_content, md_content = _extract_content_from_webhook(raw_body)
+    if not html_content and not md_content:
+        return {
+            "received": True,
+            "synced": False,
+            "reason": "Webhook diterima tanpa konten tabel jadwal (event notifikasi/status).",
+        }
+
+    payload = ScheduleSyncPayload(
+        class_code=DEFAULT_SCHEDULE_CLASS,
+        html=html_content,
+        markdown=md_content,
+        scrape_source="firecrawl_monitor_weekly",
+        force=False,
+    )
+    return _execute_schedule_sync(payload, default_source="firecrawl_monitor_weekly")
 
 
 app.include_router(router, prefix="/api")
