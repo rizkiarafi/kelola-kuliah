@@ -63,7 +63,8 @@ export default function App() {
   const [scheduleSyncing, setScheduleSyncing] = useState(false);
   const [toasts, setToasts] = useState([]);
 
-  const isAdmin = auth?.role === 'admin';
+  const isSuperadmin = auth?.role === 'superadmin';
+  const isAdmin = auth?.role === 'admin' || isSuperadmin;
   const isPj = auth?.role === 'pj';
   const canManageTasks = isAdmin || isPj;
   const pjCourseId = isPj ? auth?.courseId ?? null : null;
@@ -223,8 +224,13 @@ export default function App() {
   // Initial fetch
   useEffect(() => {
     fetchAllData();
-    fetchSchedule();
-  }, [fetchAllData, fetchSchedule]);
+  }, [fetchAllData]);
+
+  // Sync schedule data on mount and whenever superadmin auth changes
+  useEffect(() => {
+    fetchSchedule({ silent: scheduleData !== null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth?.token, auth?.role, fetchSchedule]);
 
   // 1-second WIB clock & live countdown tick (paused while modals are open so inputs never re-render)
   useEffect(() => {
@@ -286,6 +292,8 @@ export default function App() {
     }
     if (authData.role === 'pj') {
       notify(`Selamat datang, ${authData.username} (PJ ${authData.courseName || 'Mata Kuliah'})`);
+    } else if (authData.role === 'superadmin') {
+      notify(`Selamat datang, ${authData.username} (Superadmin)`);
     } else {
       notify(`Selamat datang, ${authData.username}`);
     }
@@ -414,6 +422,7 @@ export default function App() {
         coursesCount={courses.length}
         pjAccountsCount={pjAccounts.length}
         isAdmin={isAdmin}
+        isSuperadmin={isSuperadmin}
         isPj={isPj}
         onOpenCoursesModal={() => setCourseModalOpen(true)}
         onOpenTaskModal={() => {
@@ -437,6 +446,7 @@ export default function App() {
       >
         <TopBar
           isAdmin={isAdmin}
+          isSuperadmin={isSuperadmin}
           isPj={isPj}
           username={auth?.username || 'admin'}
           pjCourseName={pjCourseName || ''}
@@ -464,7 +474,7 @@ export default function App() {
               fetchError={scheduleError}
               syncing={scheduleSyncing}
               nowMs={nowMs}
-              isAdmin={isAdmin}
+              isSuperadmin={isSuperadmin}
               onRetry={() => fetchSchedule()}
               onSyncSchedule={handleSyncSchedule}
             />

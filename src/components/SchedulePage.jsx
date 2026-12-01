@@ -41,7 +41,7 @@ export default function SchedulePage({
   fetchError = '',
   syncing = false,
   nowMs = Date.now(),
-  isAdmin = false,
+  isSuperadmin = false,
   onRetry,
   onSyncSchedule,
 }) {
@@ -129,6 +129,7 @@ export default function SchedulePage({
     setSearchQuery('');
   }
 
+  const showSyncCard = isSuperadmin && schedule?.sync_meta_visible !== false;
   const classCode = schedule?.class_code || '1IA06';
   const semesterTitle = schedule?.semester || 'Jadwal Perkuliahan';
   const effectiveDate = schedule?.effective_date || '';
@@ -162,7 +163,7 @@ export default function SchedulePage({
             <ExternalLink className="w-4 h-4 text-[#14532D]" aria-hidden="true" />
           </a>
 
-          {isAdmin && onSyncSchedule && (
+          {isSuperadmin && onSyncSchedule && (
             <button
               type="button"
               onClick={() => onSyncSchedule({ force: true })}
@@ -191,17 +192,23 @@ export default function SchedulePage({
             <Loader2 className="w-4 h-4 animate-spin text-[#165B3A]" aria-hidden="true" />
             <span>Memuat jadwal perkuliahan kelas {classCode}...</span>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-4">
+          <div
+            className={`grid grid-cols-1 ${
+              isSuperadmin ? 'lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]' : ''
+            } gap-4`}
+          >
             <div className="h-44 rounded-2xl border border-[#D4DFD8] bg-white p-5 space-y-3">
               <div className="h-4 w-36 rounded bg-[#E2ECE6]" />
               <div className="h-6 w-2/3 rounded bg-[#E2ECE6]" />
               <div className="h-12 w-full rounded-xl bg-[#E2ECE6]" />
             </div>
-            <div className="h-44 rounded-2xl border border-[#D4DFD8] bg-white p-5 space-y-3">
-              <div className="h-4 w-32 rounded bg-[#E2ECE6]" />
-              <div className="h-4 w-full rounded bg-[#E2ECE6]" />
-              <div className="h-4 w-4/5 rounded bg-[#E2ECE6]" />
-            </div>
+            {isSuperadmin && (
+              <div className="h-44 rounded-2xl border border-[#D4DFD8] bg-white p-5 space-y-3">
+                <div className="h-4 w-32 rounded bg-[#E2ECE6]" />
+                <div className="h-4 w-full rounded bg-[#E2ECE6]" />
+                <div className="h-4 w-4/5 rounded bg-[#E2ECE6]" />
+              </div>
+            )}
           </div>
           <div className="space-y-4">
             {[1, 2].map((skeleton) => (
@@ -257,7 +264,7 @@ export default function SchedulePage({
               <RefreshCw className="w-4 h-4" aria-hidden="true" />
               <span>Muat Ulang</span>
             </button>
-            {isAdmin && onSyncSchedule && (
+            {isSuperadmin && onSyncSchedule && (
               <button
                 type="button"
                 onClick={() => onSyncSchedule({ force: true })}
@@ -272,10 +279,16 @@ export default function SchedulePage({
         </div>
       ) : (
         <>
-          {/* Asymmetric Today Overview + Weekly Sync Routine Metadata */}
+          {/* Today Overview + Superadmin-Only Weekly Sync Routine Metadata */}
           <section
-            aria-label="Ringkasan jadwal hari ini dan pembaruan mingguan"
-            className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] gap-4"
+            aria-label={
+              showSyncCard
+                ? 'Ringkasan jadwal hari ini dan pembaruan mingguan'
+                : 'Ringkasan jadwal hari ini'
+            }
+            className={`grid grid-cols-1 ${
+              showSyncCard ? 'lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]' : ''
+            } gap-4`}
           >
             {/* Today's Schedule Focus Card */}
             <div className="hero-gradient rounded-2xl p-5 text-white flex flex-col justify-between gap-4">
@@ -365,67 +378,69 @@ export default function SchedulePage({
               )}
             </div>
 
-            {/* Weekly Auto-Sync Metadata Card */}
-            <div className="rounded-2xl bg-white border border-[#D4DFD8] p-5 flex flex-col justify-between gap-4">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-semibold text-[#102118] flex items-center gap-2">
-                    <CalendarClock className="w-4 h-4 text-[#14532D]" aria-hidden="true" />
-                    <span>Rutinitas Sinkronisasi</span>
-                  </h2>
-                  <span
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold ${
-                      schedule?.scrape_status === 'error'
-                        ? 'bg-[#FEE2E2] text-[#991B1B]'
-                        : 'bg-[#E6F4EC] text-[#14532D]'
-                    }`}
-                  >
-                    {schedule?.scrape_status === 'error' ? 'Perlu Cek' : 'Mingguan Aktif'}
-                  </span>
+            {/* Weekly Auto-Sync Metadata Card (Superadmin Only) */}
+            {showSyncCard && (
+              <div className="rounded-2xl bg-white border border-[#D4DFD8] p-5 flex flex-col justify-between gap-4">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-[#102118] flex items-center gap-2">
+                      <CalendarClock className="w-4 h-4 text-[#14532D]" aria-hidden="true" />
+                      <span>Rutinitas Sinkronisasi</span>
+                    </h2>
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold ${
+                        schedule?.scrape_status === 'error'
+                          ? 'bg-[#FEE2E2] text-[#991B1B]'
+                          : 'bg-[#E6F4EC] text-[#14532D]'
+                      }`}
+                    >
+                      {schedule?.scrape_status === 'error' ? 'Perlu Cek' : 'Mingguan Aktif'}
+                    </span>
+                  </div>
+
+                  <dl className="space-y-2.5 text-xs">
+                    <div className="flex items-start justify-between gap-3">
+                      <dt className="text-[#4E5E55]">Total Sesi Mingguan</dt>
+                      <dd className="font-semibold text-[#102118] text-right tabular-nums">
+                        {items.length} sesi ({dayGroups.length} hari)
+                      </dd>
+                    </div>
+                    <div className="flex items-start justify-between gap-3">
+                      <dt className="text-[#4E5E55]">Terakhir Di-scrape</dt>
+                      <dd className="font-medium text-[#102118] text-right tabular-nums">
+                        {schedule?.last_scraped_at
+                          ? formatDeadlineWib(schedule.last_scraped_at)
+                          : 'Belum tercatat'}
+                      </dd>
+                    </div>
+                    <div className="flex items-start justify-between gap-3">
+                      <dt className="text-[#4E5E55]">Scrape Berikutnya</dt>
+                      <dd className="font-medium text-[#102118] text-right tabular-nums">
+                        {schedule?.next_scrape_at
+                          ? formatDeadlineWib(schedule.next_scrape_at)
+                          : 'Setiap Minggu, 18:00 WIB'}
+                      </dd>
+                    </div>
+                    <div className="flex items-start justify-between gap-3">
+                      <dt className="text-[#4E5E55]">Interval Scrape</dt>
+                      <dd className="font-medium text-[#14532D] text-right">
+                        Setiap Minggu, 18:00 WIB (Firecrawl)
+                      </dd>
+                    </div>
+                  </dl>
                 </div>
 
-                <dl className="space-y-2.5 text-xs">
-                  <div className="flex items-start justify-between gap-3">
-                    <dt className="text-[#4E5E55]">Total Sesi Mingguan</dt>
-                    <dd className="font-semibold text-[#102118] text-right tabular-nums">
-                      {items.length} sesi ({dayGroups.length} hari)
-                    </dd>
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <dt className="text-[#4E5E55]">Terakhir Di-scrape</dt>
-                    <dd className="font-medium text-[#102118] text-right tabular-nums">
-                      {schedule?.last_scraped_at
-                        ? formatDeadlineWib(schedule.last_scraped_at)
-                        : 'Belum tercatat'}
-                    </dd>
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <dt className="text-[#4E5E55]">Scrape Berikutnya</dt>
-                    <dd className="font-medium text-[#102118] text-right tabular-nums">
-                      {schedule?.next_scrape_at
-                        ? formatDeadlineWib(schedule.next_scrape_at)
-                        : 'Setiap 7 hari'}
-                    </dd>
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <dt className="text-[#4E5E55]">Interval Scrape</dt>
-                    <dd className="font-medium text-[#14532D] text-right">
-                      Otomatis 1x seminggu (Firecrawl)
-                    </dd>
-                  </div>
-                </dl>
+                {schedule?.scrape_status === 'error' && schedule?.last_error ? (
+                  <p className="text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-3 py-2">
+                    Catatan sinkronisasi terakhir: {schedule.last_error}
+                  </p>
+                ) : (
+                  <p className="text-xs text-[#3F5047] bg-[#F2F7F4] border border-[#D4DFD8] rounded-lg px-3 py-2">
+                    Halaman ini membaca data tersimpan dan di-scrape otomatis setiap hari Minggu pukul 18:00 WIB.
+                  </p>
+                )}
               </div>
-
-              {schedule?.scrape_status === 'error' && schedule?.last_error ? (
-                <p className="text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded-lg px-3 py-2">
-                  Catatan sinkronisasi terakhir: {schedule.last_error}
-                </p>
-              ) : (
-                <p className="text-xs text-[#3F5047] bg-[#F2F7F4] border border-[#D4DFD8] rounded-lg px-3 py-2">
-                  Halaman ini membaca data tersimpan dan hanya men-scrape ulang situs BAAK setiap 7 hari sekali.
-                </p>
-              )}
-            </div>
+            )}
           </section>
 
           {/* Day Filter Tabs & Search */}

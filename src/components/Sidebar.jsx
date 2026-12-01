@@ -29,6 +29,7 @@ export default function Sidebar({
   coursesCount,
   pjAccountsCount = 0,
   isAdmin,
+  isSuperadmin = false,
   isPj = false,
   onOpenCoursesModal,
   onOpenTaskModal,
@@ -390,14 +391,22 @@ export default function Sidebar({
                     onLogout();
                     onCloseMobile();
                   }}
-                  aria-label="Logout Admin"
-                  title={isCollapsedDesktop ? 'Logout Admin' : undefined}
+                  aria-label={isSuperadmin ? 'Logout Superadmin' : 'Logout Admin'}
+                  title={
+                    isCollapsedDesktop
+                      ? isSuperadmin
+                        ? 'Logout Superadmin'
+                        : 'Logout Admin'
+                      : undefined
+                  }
                   className={`w-full min-h-[44px] flex items-center ${
                     isCollapsedDesktop ? 'justify-center px-2' : 'gap-2.5 px-3'
                   } py-2.5 rounded-xl text-sm font-medium text-[#991B1B] hover:bg-[#FEE2E2] transition-colors`}
                 >
                   <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  {!isCollapsedDesktop && <span>Logout Admin</span>}
+                  {!isCollapsedDesktop && (
+                    <span>{isSuperadmin ? 'Logout Superadmin' : 'Logout Admin'}</span>
+                  )}
                 </button>
               </>
             ) : isPj ? (

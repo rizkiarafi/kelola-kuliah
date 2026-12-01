@@ -71,7 +71,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
             Login Admin / PJ
           </h2>
           <p className="text-sm text-[#4A524D] mt-1">
-            Masuk sebagai Admin atau Penanggung Jawab (PJ) mata kuliah.
+            Masuk sebagai Superadmin, Admin, atau Penanggung Jawab (PJ) mata kuliah.
           </p>
         </div>
 
