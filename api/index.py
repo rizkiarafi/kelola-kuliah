@@ -30,6 +30,8 @@ except Exception:
 
 ADMIN_USERNAME = os.getenv("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "Heogia123!")
+SUPERADMIN_USERNAME = os.getenv("SUPERADMIN_USERNAME", "").strip()
+SUPERADMIN_PASSWORD = os.getenv("SUPERADMIN_PASSWORD", "")
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "kelola_kuliah_default_secret_key_change_in_prod_32ch")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_HOURS = 24
@@ -136,6 +138,8 @@ def _normalize_pj_username(raw: str) -> str:
     normalized = clean.lower()
     if normalized == ADMIN_USERNAME.strip().lower():
         raise HTTPException(status_code=400, detail="Username ini sudah dipakai oleh Admin")
+    if SUPERADMIN_USERNAME and normalized == SUPERADMIN_USERNAME.lower():
+        raise HTTPException(status_code=400, detail="Username ini sudah dipakai oleh Superadmin")
     return normalized
 
 
@@ -291,6 +295,15 @@ def parse_wib_datetime(value: Any) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=WIB_TZ)
     return dt.astimezone(WIB_TZ)
+
+
+def _next_sunday_18_wib(reference_dt: datetime) -> datetime:
+    ref = parse_wib_datetime(reference_dt)
+    days_ahead = (6 - ref.weekday()) % 7
+    candidate = ref.replace(hour=18, minute=0, second=0, microsecond=0) + timedelta(days=days_ahead)
+    if candidate <= ref:
+        candidate += timedelta(days=7)
+    return candidate
 
 
 def _normalize_image_urls(raw: Any) -> list[str]:
@@ -1254,6 +1267,16 @@ def get_current_user(authorization: Optional[str] = Header(default=None)) -> dic
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token tidak valid")
 
     role = str(payload.get("role", "admin"))
+    if role == "superadmin":
+        return {
+            "username": str(payload.get("sub", SUPERADMIN_USERNAME or "superadmin")),
+            "role": "superadmin",
+            "pj_id": None,
+            "course_id": None,
+            "course_name": None,
+            "full_name": "Superadmin",
+        }
+
     if role == "admin":
         return {
             "username": str(payload.get("sub", ADMIN_USERNAME)),
@@ -1296,7 +1319,7 @@ def get_current_user(authorization: Optional[str] = Header(default=None)) -> dic
 
 
 def require_admin(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
-    if user.get("role") != "admin":
+    if user.get("role") not in ("admin", "superadmin"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Akses ditolak: fitur ini khusus Admin",
@@ -1305,7 +1328,7 @@ def require_admin(user: dict[str, Any] = Depends(get_current_user)) -> dict[str,
 
 
 def require_task_manager(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
-    if user.get("role") not in ("admin", "pj"):
+    if user.get("role") not in ("admin", "superadmin", "pj"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Akses ditolak untuk peran ini",
@@ -1380,6 +1403,34 @@ def health_check() -> dict[str, Any]:
 def login(body: LoginRequest) -> dict[str, Any]:
     clean_username = body.username.strip()
     now_utc = datetime.now(timezone.utc)
+
+    if (
+        SUPERADMIN_USERNAME
+        and SUPERADMIN_PASSWORD
+        and hmac.compare_digest(clean_username, SUPERADMIN_USERNAME)
+        and hmac.compare_digest(body.password, SUPERADMIN_PASSWORD)
+    ):
+        token = jwt.encode(
+            {
+                "sub": clean_username,
+                "role": "superadmin",
+                "iat": now_utc,
+                "exp": now_utc + timedelta(hours=JWT_EXPIRE_HOURS),
+            },
+            JWT_SECRET_KEY,
+            algorithm=JWT_ALGORITHM,
+        )
+        return {
+            "access_token": token,
+            "token_type": "bearer",
+            "username": clean_username,
+            "role": "superadmin",
+            "pj_id": None,
+            "course_id": None,
+            "course_name": None,
+            "full_name": "Superadmin",
+            "expires_in_hours": JWT_EXPIRE_HOURS,
+        }
 
     if hmac.compare_digest(clean_username, ADMIN_USERNAME) and hmac.compare_digest(body.password, ADMIN_PASSWORD):
         token = jwt.encode(
@@ -1886,6 +1937,17 @@ def _schedule_webhook_token() -> str:
     ).hexdigest()[:32]
 
 
+def _is_request_superadmin(authorization: Optional[str]) -> bool:
+    if not authorization or not authorization.startswith("Bearer "):
+        return False
+    token = authorization.split(" ", 1)[1].strip()
+    try:
+        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+        return str(payload.get("role", "")) == "superadmin"
+    except Exception:
+        return False
+
+
 def _verify_sync_authorization(
     authorization: Optional[str],
     x_sync_secret: Optional[str],
@@ -1910,9 +1972,9 @@ def _verify_sync_authorization(
         if BACKEND_RPC_SECRET and hmac.compare_digest(token, BACKEND_RPC_SECRET):
             return "rpc_secret"
         user = get_current_user(authorization)
-        if user.get("role") == "admin":
-            return "admin"
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses sinkronisasi jadwal khusus Admin")
+        if user.get("role") == "superadmin":
+            return "superadmin"
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses sinkronisasi jadwal khusus Superadmin")
 
     raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Autentikasi sinkronisasi jadwal diperlukan")
 
@@ -2003,12 +2065,26 @@ class ScheduleSyncPayload(BaseModel):
     force: bool = False
 
 
-def _format_schedule_response(class_code: str) -> dict[str, Any]:
+def _format_schedule_response(class_code: str, include_sync_meta: bool = False) -> dict[str, Any]:
     raw = DatabaseAdapter.get_schedule(class_code)
     meta = raw.get("meta")
     items = [_enrich_schedule_item(row) for row in raw.get("items", [])]
-    current_wib = now_wib()
 
+    response: dict[str, Any] = {
+        "class_code": (meta or {}).get("class_code", class_code.upper()),
+        "semester": (meta or {}).get("semester", "Jadwal Perkuliahan"),
+        "effective_date": (meta or {}).get("effective_date"),
+        "note": (meta or {}).get("note"),
+        "source_url": (meta or {}).get("source_url", DEFAULT_SCHEDULE_SOURCE_URL),
+        "total_sessions": len(items),
+        "items": items,
+        "sync_meta_visible": include_sync_meta,
+    }
+
+    if not include_sync_meta:
+        return response
+
+    current_wib = now_wib()
     last_scraped_dt: Optional[datetime] = None
     next_scrape_dt: Optional[datetime] = None
     is_stale = True
@@ -2025,30 +2101,27 @@ def _format_schedule_response(class_code: str) -> dict[str, Any]:
         except Exception:
             next_scrape_dt = None
     elif last_scraped_dt:
-        next_scrape_dt = last_scraped_dt + SCHEDULE_WEEKLY_TTL
+        next_scrape_dt = _next_sunday_18_wib(last_scraped_dt)
 
     if next_scrape_dt:
         remaining = next_scrape_dt - current_wib
         is_stale = remaining.total_seconds() <= 0
         days_until_next = max(0, int((remaining.total_seconds() + 86399) // 86400))
 
-    return {
-        "class_code": (meta or {}).get("class_code", class_code.upper()),
-        "semester": (meta or {}).get("semester", "Jadwal Perkuliahan"),
-        "effective_date": (meta or {}).get("effective_date"),
-        "note": (meta or {}).get("note"),
-        "source_url": (meta or {}).get("source_url", DEFAULT_SCHEDULE_SOURCE_URL),
-        "last_scraped_at": last_scraped_dt.isoformat() if last_scraped_dt else None,
-        "next_scrape_at": next_scrape_dt.isoformat() if next_scrape_dt else None,
-        "scrape_source": (meta or {}).get("scrape_source", "firecrawl_mcp"),
-        "scrape_status": (meta or {}).get("scrape_status", "empty" if not items else "ok"),
-        "last_error": (meta or {}).get("last_error"),
-        "refresh_cadence_days": 7,
-        "is_stale": is_stale,
-        "days_until_next_scrape": days_until_next,
-        "total_sessions": len(items),
-        "items": items,
-    }
+    response.update(
+        {
+            "last_scraped_at": last_scraped_dt.isoformat() if last_scraped_dt else None,
+            "next_scrape_at": next_scrape_dt.isoformat() if next_scrape_dt else None,
+            "scrape_source": (meta or {}).get("scrape_source", "firecrawl_mcp"),
+            "scrape_status": (meta or {}).get("scrape_status", "empty" if not items else "ok"),
+            "last_error": (meta or {}).get("last_error"),
+            "refresh_cadence_days": 7,
+            "schedule_label": "Setiap Minggu, 18:00 WIB",
+            "is_stale": is_stale,
+            "days_until_next_scrape": days_until_next,
+        }
+    )
+    return response
 
 
 def _execute_schedule_sync(
@@ -2064,16 +2137,19 @@ def _execute_schedule_sync(
     if not payload.force and meta and meta.get("last_scraped_at") and existing.get("items"):
         try:
             last_dt = parse_wib_datetime(meta["last_scraped_at"])
-            elapsed = current_wib - last_dt
-            if elapsed < (SCHEDULE_WEEKLY_TTL - SCHEDULE_CRON_TOLERANCE):
-                next_dt = last_dt + SCHEDULE_WEEKLY_TTL
+            next_dt = (
+                parse_wib_datetime(meta["next_scrape_at"])
+                if meta.get("next_scrape_at")
+                else _next_sunday_18_wib(last_dt)
+            )
+            if current_wib < (next_dt - SCHEDULE_CRON_TOLERANCE):
                 return {
                     "synced": False,
                     "skipped": True,
-                    "reason": "Jadwal masih dalam masa cache mingguan (7 hari).",
+                    "reason": "Jadwal dijadwalkan scrape mingguan setiap Minggu pukul 18:00 WIB.",
                     "last_scraped_at": last_dt.isoformat(),
                     "next_scrape_at": next_dt.isoformat(),
-                    "schedule": _format_schedule_response(class_code),
+                    "schedule": _format_schedule_response(class_code, include_sync_meta=True),
                 }
         except Exception:
             pass
@@ -2113,7 +2189,7 @@ def _execute_schedule_sync(
         DatabaseAdapter.record_schedule_error(class_code, err_msg)
         raise HTTPException(status_code=422, detail=err_msg)
 
-    next_scrape = current_wib + SCHEDULE_WEEKLY_TTL
+    next_scrape = _next_sunday_18_wib(current_wib)
     saved_count = DatabaseAdapter.replace_schedule(
         class_code=class_code,
         semester=parsed_semester or (meta or {}).get("semester") or "Jadwal Perkuliahan",
@@ -2131,13 +2207,16 @@ def _execute_schedule_sync(
         "saved_count": saved_count,
         "last_scraped_at": current_wib.isoformat(),
         "next_scrape_at": next_scrape.isoformat(),
-        "schedule": _format_schedule_response(class_code),
+        "schedule": _format_schedule_response(class_code, include_sync_meta=True),
     }
 
 
 @router.get("/schedule")
-def get_schedule(class_code: str = Query(default=DEFAULT_SCHEDULE_CLASS, max_length=32)) -> dict[str, Any]:
-    return _format_schedule_response(class_code)
+def get_schedule(
+    class_code: str = Query(default=DEFAULT_SCHEDULE_CLASS, max_length=32),
+    authorization: Optional[str] = Header(default=None),
+) -> dict[str, Any]:
+    return _format_schedule_response(class_code, include_sync_meta=_is_request_superadmin(authorization))
 
 
 @router.post("/schedule/sync")
