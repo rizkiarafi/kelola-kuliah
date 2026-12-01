@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import {
   BookOpen,
+  CalendarDays,
   CheckSquare,
   Clock,
   History,
@@ -23,6 +24,7 @@ export default function Sidebar({
   onSelectTab,
   activeCount,
   expiredCount,
+  scheduleCount = 0,
   mediaCount = 0,
   coursesCount,
   pjAccountsCount = 0,
@@ -197,6 +199,46 @@ export default function Sidebar({
                   }`}
                 >
                   {expiredCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                onSelectTab('schedule');
+                onCloseMobile();
+              }}
+              aria-current={activeTab === 'schedule' ? 'page' : undefined}
+              aria-label={`Jadwal (${scheduleCount})`}
+              title={isCollapsedDesktop ? `Jadwal (${scheduleCount})` : undefined}
+              className={`relative w-full min-h-[44px] flex items-center ${
+                isCollapsedDesktop ? 'justify-center px-2' : 'justify-between px-3'
+              } py-2.5 rounded-xl text-sm transition-colors ${
+                activeTab === 'schedule'
+                  ? 'bg-[#E6F4EC] text-[#14532D] font-semibold'
+                  : 'text-[#3F5047] font-medium hover:bg-[#EBF5EF] hover:text-[#102118]'
+              }`}
+            >
+              {activeTab === 'schedule' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#165B3A] rounded-r"
+                />
+              )}
+              <span className="flex items-center gap-2.5">
+                <CalendarDays className="w-4 h-4 shrink-0" aria-hidden="true" />
+                {!isCollapsedDesktop && <span>Jadwal</span>}
+              </span>
+              {!isCollapsedDesktop && (
+                <span
+                  className={`text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums ${
+                    activeTab === 'schedule'
+                      ? 'bg-[#0E3B26] text-white'
+                      : 'bg-[#E2ECE6] text-[#102118]'
+                  }`}
+                >
+                  {scheduleCount}
                 </span>
               )}
             </button>

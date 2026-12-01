@@ -20,6 +20,7 @@ import TopBar from './components/TopBar';
 import KpiCards from './components/KpiCards';
 import TaskCard from './components/TaskCard';
 import MediaGallery from './components/MediaGallery';
+import SchedulePage from './components/SchedulePage';
 import PjAccountsPage from './components/PjAccountsPage';
 import LightboxModal from './components/LightboxModal';
 import LoginModal from './components/LoginModal';
@@ -56,6 +57,10 @@ export default function App() {
   const [pjAccounts, setPjAccounts] = useState([]);
   const [pjLoading, setPjLoading] = useState(false);
   const [pjError, setPjError] = useState('');
+  const [scheduleData, setScheduleData] = useState(null);
+  const [scheduleLoading, setScheduleLoading] = useState(true);
+  const [scheduleError, setScheduleError] = useState('');
+  const [scheduleSyncing, setScheduleSyncing] = useState(false);
   const [toasts, setToasts] = useState([]);
 
   const isAdmin = auth?.role === 'admin';
@@ -131,6 +136,51 @@ export default function App() {
     }
   }, []);
 
+  const fetchSchedule = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setScheduleLoading(true);
+      setScheduleError('');
+    }
+    try {
+      const data = await api.getSchedule('1IA06');
+      setScheduleData(data || null);
+      setScheduleError('');
+    } catch (err) {
+      const msg = err.message || 'Gagal memuat jadwal perkuliahan dari server.';
+      if (!silent) {
+        setScheduleError(msg);
+      }
+    } finally {
+      if (!silent) setScheduleLoading(false);
+    }
+  }, []);
+
+  const handleSyncSchedule = useCallback(
+    async ({ force = true } = {}) => {
+      setScheduleSyncing(true);
+      try {
+        const res = await api.syncSchedule({ force, classCode: '1IA06' });
+        if (res?.schedule) {
+          setScheduleData(res.schedule);
+          setScheduleError('');
+        } else {
+          await fetchSchedule({ silent: true });
+        }
+        if (res?.skipped) {
+          notify(res.reason || 'Jadwal masih dalam masa cache mingguan.', 'success');
+        } else {
+          notify(`Jadwal berhasil diperbarui (${res?.saved_count ?? 0} sesi).`, 'success');
+        }
+      } catch (err) {
+        notify(err.message || 'Gagal menyinkronkan jadwal dari BAAK.', 'error');
+        await fetchSchedule({ silent: true });
+      } finally {
+        setScheduleSyncing(false);
+      }
+    },
+    [fetchSchedule, notify]
+  );
+
   // Verify existing token on startup and sync authoritative role metadata
   useEffect(() => {
     const token = auth?.token;
@@ -173,7 +223,8 @@ export default function App() {
   // Initial fetch
   useEffect(() => {
     fetchAllData();
-  }, [fetchAllData]);
+    fetchSchedule();
+  }, [fetchAllData, fetchSchedule]);
 
   // 1-second WIB clock & live countdown tick (paused while modals are open so inputs never re-render)
   useEffect(() => {
@@ -195,7 +246,7 @@ export default function App() {
 
   // Global keyboard shortcut (Ctrl/Cmd+F or '/') to focus the dashboard task search input
   useEffect(() => {
-    if (activeTab === 'media' || activeTab === 'pj') return undefined;
+    if (activeTab === 'media' || activeTab === 'pj' || activeTab === 'schedule') return undefined;
     function handleSearchShortcut(e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
@@ -358,6 +409,7 @@ export default function App() {
         onSelectTab={setActiveTab}
         activeCount={activeTasks.length}
         expiredCount={expiredTasks.length}
+        scheduleCount={Array.isArray(scheduleData?.items) ? scheduleData.items.length : 0}
         mediaCount={mediaCount}
         coursesCount={courses.length}
         pjAccountsCount={pjAccounts.length}
@@ -404,6 +456,17 @@ export default function App() {
               onAccountsChanged={() => fetchPjAccounts({ silent: true })}
               onOpenCoursesModal={() => setCourseModalOpen(true)}
               onNotify={notify}
+            />
+          ) : activeTab === 'schedule' ? (
+            <SchedulePage
+              schedule={scheduleData}
+              loading={scheduleLoading}
+              fetchError={scheduleError}
+              syncing={scheduleSyncing}
+              nowMs={nowMs}
+              isAdmin={isAdmin}
+              onRetry={() => fetchSchedule()}
+              onSyncSchedule={handleSyncSchedule}
             />
           ) : activeTab === 'media' ? (
             <MediaGallery
