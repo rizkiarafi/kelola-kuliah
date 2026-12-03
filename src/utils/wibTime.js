@@ -48,6 +48,17 @@ export function formatDeadlineWib(isoString) {
   return `${DAY_NAMES[p.weekdayIdx]}, ${p.day} ${MONTH_NAMES[p.month - 1]} ${p.year} • ${p.hour}:${p.minute} WIB`;
 }
 
+export function getWibDayAndMinutes(nowMs) {
+  const p = getWibParts(new Date(nowMs));
+  const dayOrder = p.weekdayIdx === 0 ? 7 : p.weekdayIdx;
+  const totalMinutes = Number(p.hour) * 60 + Number(p.minute);
+  return {
+    dayOrder,
+    dayName: DAY_NAMES[p.weekdayIdx],
+    totalMinutes,
+  };
+}
+
 export function toWibDateTimeLocal(isoString) {
   if (!isoString) return '';
   const p = getWibParts(isoString);

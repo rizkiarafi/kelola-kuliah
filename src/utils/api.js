@@ -119,6 +119,24 @@ export const api = {
   updateCourse: (id, payload) =>
     request(`/courses/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   deleteCourse: (id) => request(`/courses/${id}`, { method: 'DELETE' }),
+  getGdriveLinks: ({ courseId } = {}) => {
+    const params = new URLSearchParams();
+    if (courseId) params.set('course_id', String(courseId));
+    const qs = params.toString();
+    return request(`/gdrive-links${qs ? `?${qs}` : ''}`);
+  },
+  createCourseGdriveLink: (courseId, payload) =>
+    request(`/courses/${courseId}/gdrive-links`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateCourseGdriveLink: (courseId, linkId, payload) =>
+    request(`/courses/${courseId}/gdrive-links/${linkId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  deleteCourseGdriveLink: (courseId, linkId) =>
+    request(`/courses/${courseId}/gdrive-links/${linkId}`, { method: 'DELETE' }),
   getPjAccounts: () => request('/pj-accounts'),
   createPjAccount: (payload) =>
     request('/pj-accounts', { method: 'POST', body: JSON.stringify(payload) }),
@@ -144,4 +162,15 @@ export const api = {
     }
     return request('/upload', { method: 'POST', body: formData });
   },
+  getSchedule: (classCode = '1IA06') => {
+    const params = new URLSearchParams();
+    if (classCode) params.set('class_code', classCode);
+    const qs = params.toString();
+    return request(`/schedule${qs ? `?${qs}` : ''}`);
+  },
+  syncSchedule: ({ force = false, classCode = '1IA06' } = {}) =>
+    request('/schedule/sync', {
+      method: 'POST',
+      body: JSON.stringify({ class_code: classCode, force }),
+    }),
 };

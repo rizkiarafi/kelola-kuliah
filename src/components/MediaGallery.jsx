@@ -500,10 +500,27 @@ export default function MediaGallery({
                       {item.task.title}
                     </h2>
 
-                    {item.task.description ? (
-                      <p className="text-xs text-[#3F5047] leading-relaxed line-clamp-3 whitespace-pre-line">
-                        {renderDescriptionWithLinks(item.task.description)}
-                      </p>
+                    {item.task.description || (item.task.submit_via_gdrive && item.task.gdrive_link?.url) ? (
+                      <div className="text-xs text-[#3F5047] leading-relaxed space-y-1 whitespace-pre-line">
+                        {item.task.description && (
+                          <p className="line-clamp-3">{renderDescriptionWithLinks(item.task.description)}</p>
+                        )}
+                        {item.task.submit_via_gdrive && item.task.gdrive_link?.url && (
+                          <p className="break-words">
+                            <span className="font-semibold text-[#102118]">
+                              {item.task.gdrive_link.title}:
+                            </span>{' '}
+                            <a
+                              href={item.task.gdrive_link.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[#14532D] underline hover:text-[#0E3B26] break-all font-medium"
+                            >
+                              {item.task.gdrive_link.url}
+                            </a>
+                          </p>
+                        )}
+                      </div>
                     ) : (
                       <p className="text-xs text-[#4E5E55]">Tidak ada deskripsi tambahan.</p>
                     )}
