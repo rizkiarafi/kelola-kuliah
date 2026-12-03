@@ -4,6 +4,7 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronDown,
+  Link2,
   Loader2,
   Plus,
   RefreshCw,
@@ -20,6 +21,8 @@ import TopBar from './components/TopBar';
 import KpiCards from './components/KpiCards';
 import TaskCard from './components/TaskCard';
 import MediaGallery from './components/MediaGallery';
+import GdriveLinksPage from './components/GdriveLinksPage';
+import SchedulePage from './components/SchedulePage';
 import PjAccountsPage from './components/PjAccountsPage';
 import LightboxModal from './components/LightboxModal';
 import LoginModal from './components/LoginModal';
@@ -47,6 +50,7 @@ export default function App() {
     () => typeof window !== 'undefined' && window.location.pathname === '/login'
   );
   const [courseModalOpen, setCourseModalOpen] = useState(false);
+  const [courseModalFocusId, setCourseModalFocusId] = useState(null);
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
   const [confirmDeleteTask, setConfirmDeleteTask] = useState(null);
@@ -56,9 +60,14 @@ export default function App() {
   const [pjAccounts, setPjAccounts] = useState([]);
   const [pjLoading, setPjLoading] = useState(false);
   const [pjError, setPjError] = useState('');
+  const [scheduleData, setScheduleData] = useState(null);
+  const [scheduleLoading, setScheduleLoading] = useState(true);
+  const [scheduleError, setScheduleError] = useState('');
+  const [scheduleSyncing, setScheduleSyncing] = useState(false);
   const [toasts, setToasts] = useState([]);
 
-  const isAdmin = auth?.role === 'admin';
+  const isSuperadmin = auth?.role === 'superadmin';
+  const isAdmin = auth?.role === 'admin' || isSuperadmin;
   const isPj = auth?.role === 'pj';
   const canManageTasks = isAdmin || isPj;
   const pjCourseId = isPj ? auth?.courseId ?? null : null;
@@ -75,6 +84,11 @@ export default function App() {
     disabled: deletingTask,
     containerRef: deleteDialogRef,
   });
+
+  const openCoursesModal = useCallback((focusCourseId = null) => {
+    setCourseModalFocusId(focusCourseId ?? null);
+    setCourseModalOpen(true);
+  }, []);
 
   const notify = useCallback((message, type = 'success') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -131,6 +145,51 @@ export default function App() {
     }
   }, []);
 
+  const fetchSchedule = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) {
+      setScheduleLoading(true);
+      setScheduleError('');
+    }
+    try {
+      const data = await api.getSchedule('1IA06');
+      setScheduleData(data || null);
+      setScheduleError('');
+    } catch (err) {
+      const msg = err.message || 'Gagal memuat jadwal perkuliahan dari server.';
+      if (!silent) {
+        setScheduleError(msg);
+      }
+    } finally {
+      if (!silent) setScheduleLoading(false);
+    }
+  }, []);
+
+  const handleSyncSchedule = useCallback(
+    async ({ force = true } = {}) => {
+      setScheduleSyncing(true);
+      try {
+        const res = await api.syncSchedule({ force, classCode: '1IA06' });
+        if (res?.schedule) {
+          setScheduleData(res.schedule);
+          setScheduleError('');
+        } else {
+          await fetchSchedule({ silent: true });
+        }
+        if (res?.skipped) {
+          notify(res.reason || 'Jadwal masih dalam masa cache mingguan.', 'success');
+        } else {
+          notify(`Jadwal berhasil diperbarui (${res?.saved_count ?? 0} sesi).`, 'success');
+        }
+      } catch (err) {
+        notify(err.message || 'Gagal menyinkronkan jadwal dari BAAK.', 'error');
+        await fetchSchedule({ silent: true });
+      } finally {
+        setScheduleSyncing(false);
+      }
+    },
+    [fetchSchedule, notify]
+  );
+
   // Verify existing token on startup and sync authoritative role metadata
   useEffect(() => {
     const token = auth?.token;
@@ -175,6 +234,12 @@ export default function App() {
     fetchAllData();
   }, [fetchAllData]);
 
+  // Sync schedule data on mount and whenever superadmin auth changes
+  useEffect(() => {
+    fetchSchedule({ silent: scheduleData !== null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth?.token, auth?.role, fetchSchedule]);
+
   // 1-second WIB clock & live countdown tick (paused while modals are open so inputs never re-render)
   useEffect(() => {
     if (taskModalOpen || courseModalOpen || loginModalOpen) return undefined;
@@ -195,7 +260,14 @@ export default function App() {
 
   // Global keyboard shortcut (Ctrl/Cmd+F or '/') to focus the dashboard task search input
   useEffect(() => {
-    if (activeTab === 'media' || activeTab === 'pj') return undefined;
+    if (
+      activeTab === 'media' ||
+      activeTab === 'pj' ||
+      activeTab === 'schedule' ||
+      activeTab === 'gdrive'
+    ) {
+      return undefined;
+    }
     function handleSearchShortcut(e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
@@ -235,6 +307,8 @@ export default function App() {
     }
     if (authData.role === 'pj') {
       notify(`Selamat datang, ${authData.username} (PJ ${authData.courseName || 'Mata Kuliah'})`);
+    } else if (authData.role === 'superadmin') {
+      notify(`Selamat datang, ${authData.username} (Superadmin)`);
     } else {
       notify(`Selamat datang, ${authData.username}`);
     }
@@ -318,6 +392,15 @@ export default function App() {
     [tasks]
   );
 
+  const gdriveLinksCount = useMemo(
+    () =>
+      courses.reduce(
+        (sum, c) => sum + (Array.isArray(c.gdrive_links) ? c.gdrive_links.length : 0),
+        0
+      ),
+    [courses]
+  );
+
   const nearestTask = activeTasks[0] || null;
 
   const filteredTasks = useMemo(() => {
@@ -332,7 +415,9 @@ export default function App() {
         return false;
       }
       if (q) {
-        const hay = `${task.title} ${task.description || ''} ${task.course_name || ''}`.toLowerCase();
+        const hay = `${task.title} ${task.description || ''} ${task.course_name || ''} ${
+          task.submit_via_gdrive && task.gdrive_link ? `${task.gdrive_link.title} ${task.gdrive_link.url}` : ''
+        }`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -358,12 +443,15 @@ export default function App() {
         onSelectTab={setActiveTab}
         activeCount={activeTasks.length}
         expiredCount={expiredTasks.length}
+        scheduleCount={Array.isArray(scheduleData?.items) ? scheduleData.items.length : 0}
         mediaCount={mediaCount}
+        gdriveLinksCount={gdriveLinksCount}
         coursesCount={courses.length}
         pjAccountsCount={pjAccounts.length}
         isAdmin={isAdmin}
+        isSuperadmin={isSuperadmin}
         isPj={isPj}
-        onOpenCoursesModal={() => setCourseModalOpen(true)}
+        onOpenCoursesModal={() => openCoursesModal(isPj && !isAdmin ? pjCourseId : null)}
         onOpenTaskModal={() => {
           setEditingTask(null);
           setTaskModalOpen(true);
@@ -385,6 +473,7 @@ export default function App() {
       >
         <TopBar
           isAdmin={isAdmin}
+          isSuperadmin={isSuperadmin}
           isPj={isPj}
           username={auth?.username || 'admin'}
           pjCourseName={pjCourseName || ''}
@@ -402,7 +491,30 @@ export default function App() {
               fetchError={pjError}
               onRetry={() => fetchPjAccounts()}
               onAccountsChanged={() => fetchPjAccounts({ silent: true })}
-              onOpenCoursesModal={() => setCourseModalOpen(true)}
+              onOpenCoursesModal={() => openCoursesModal(null)}
+              onNotify={notify}
+            />
+          ) : activeTab === 'schedule' ? (
+            <SchedulePage
+              schedule={scheduleData}
+              loading={scheduleLoading}
+              fetchError={scheduleError}
+              syncing={scheduleSyncing}
+              nowMs={nowMs}
+              isSuperadmin={isSuperadmin}
+              onRetry={() => fetchSchedule()}
+              onSyncSchedule={handleSyncSchedule}
+            />
+          ) : activeTab === 'gdrive' ? (
+            <GdriveLinksPage
+              courses={courses}
+              loading={loading}
+              fetchError={fetchError}
+              isAdmin={isAdmin}
+              isPj={isPj}
+              pjCourseId={pjCourseId}
+              onRetry={() => fetchAllData()}
+              onManageCourseLinks={(focusCourseId) => openCoursesModal(focusCourseId)}
               onNotify={notify}
             />
           ) : activeTab === 'media' ? (
@@ -448,15 +560,26 @@ export default function App() {
                       <Plus className="w-4 h-4" aria-hidden="true" />
                       <span>Tambah Tugas</span>
                     </button>
-                    {isAdmin && (
+                    {isAdmin ? (
                       <button
                         type="button"
-                        onClick={() => setCourseModalOpen(true)}
+                        onClick={() => openCoursesModal(null)}
                         className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-white border border-[#73867B] hover:border-[#102118] text-[#102118] text-sm font-semibold"
                       >
                         <BookOpen className="w-4 h-4 text-[#14532D]" aria-hidden="true" />
                         <span>Kelola Mata Kuliah</span>
                       </button>
+                    ) : (
+                      isPj && (
+                        <button
+                          type="button"
+                          onClick={() => openCoursesModal(pjCourseId)}
+                          className="btn-press inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-lg bg-white border border-[#73867B] hover:border-[#102118] text-[#102118] text-sm font-semibold"
+                        >
+                          <Link2 className="w-4 h-4 text-[#14532D]" aria-hidden="true" />
+                          <span>Kelola Link GDrive</span>
+                        </button>
+                      )
                     )}
                   </div>
                 )}
@@ -466,7 +589,7 @@ export default function App() {
                 <div className="rounded-xl bg-[#FEF3C7]/80 border border-[#D97706]/30 px-4 py-3 text-xs font-medium text-[#92400E] flex items-center gap-2">
                   <UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
-                    Akun PJ: <strong className="font-semibold">{pjCourseName || 'Mata Kuliah'}</strong> - Anda dapat menambahkan dan mengelola tugas khusus mata kuliah ini.
+                    Akun PJ: <strong className="font-semibold">{pjCourseName || 'Mata Kuliah'}</strong> - Anda dapat menambahkan dan mengelola tugas serta link Google Drive khusus mata kuliah ini.
                   </span>
                 </div>
               )}
@@ -482,7 +605,7 @@ export default function App() {
                 courses={courses}
                 nowMs={nowMs}
                 onSelectTab={setActiveTab}
-                onOpenCoursesModal={() => setCourseModalOpen(true)}
+                onOpenCoursesModal={() => openCoursesModal(isPj && !isAdmin ? pjCourseId : null)}
               />
 
               {/* Filter, ARIA Tab Bar & Search Bar */}
@@ -876,9 +999,16 @@ export default function App() {
       {/* Course Management Modal */}
       <CourseModal
         isOpen={courseModalOpen}
-        onClose={() => setCourseModalOpen(false)}
+        onClose={() => {
+          setCourseModalOpen(false);
+          setCourseModalFocusId(null);
+        }}
         courses={courses}
         isAdmin={isAdmin}
+        isPj={isPj}
+        pjCourseId={pjCourseId}
+        pjCourseName={pjCourseName || ''}
+        initialExpandedCourseId={courseModalFocusId}
         onCoursesChanged={() => {
           fetchAllData({ silent: true });
           if (isAdmin) fetchPjAccounts({ silent: true });
@@ -897,7 +1027,8 @@ export default function App() {
         courses={courses}
         lockedCourseId={pjCourseId}
         canManageCourses={isAdmin}
-        onOpenCoursesModal={() => setCourseModalOpen(true)}
+        onOpenCoursesModal={() => openCoursesModal(null)}
+        onOpenCourseGdriveModal={(focusId) => openCoursesModal(focusId)}
         onSaved={() => fetchAllData({ silent: true })}
         onNotify={notify}
       />

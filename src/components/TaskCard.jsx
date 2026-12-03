@@ -38,6 +38,7 @@ export default function TaskCard({
   const images = Array.isArray(task.image_urls) ? task.image_urls : [];
   const visibleImages = images.slice(0, 3);
   const extraCount = images.length > 3 ? images.length - 3 : 0;
+  const gdriveLink = task.submit_via_gdrive && task.gdrive_link?.url ? task.gdrive_link : null;
 
   let statusBadge = (
     <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#E6F4EC] text-[#14532D] text-xs font-semibold">
@@ -125,10 +126,23 @@ export default function TaskCard({
           {task.title}
         </h3>
 
-        {task.description && (
-          <p className="text-sm text-[#3F5047] mt-1.5 whitespace-pre-line leading-relaxed">
-            {renderDescriptionWithLinks(task.description)}
-          </p>
+        {(task.description || gdriveLink) && (
+          <div className="text-sm text-[#3F5047] mt-1.5 whitespace-pre-line leading-relaxed space-y-1">
+            {task.description && <p>{renderDescriptionWithLinks(task.description)}</p>}
+            {gdriveLink && (
+              <p className="break-words">
+                <span className="font-semibold text-[#102118]">{gdriveLink.title}:</span>{' '}
+                <a
+                  href={gdriveLink.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#14532D] underline hover:text-[#0E3B26] break-all font-medium"
+                >
+                  {gdriveLink.url}
+                </a>
+              </p>
+            )}
+          </div>
         )}
 
         {/* Direct Thumbnail Gallery */}

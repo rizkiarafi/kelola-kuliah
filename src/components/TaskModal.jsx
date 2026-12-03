@@ -1,5 +1,15 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, Loader2, Lock, Plus, RotateCcw, UploadCloud, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  ExternalLink,
+  FolderOpen,
+  Loader2,
+  Lock,
+  Plus,
+  RotateCcw,
+  UploadCloud,
+  X,
+} from 'lucide-react';
 import useDialogA11y from '../hooks/useDialogA11y';
 import { api } from '../utils/api';
 import { toWibDateTimeLocal } from '../utils/wibTime';
@@ -41,6 +51,7 @@ export default function TaskModal({
   lockedCourseId = null,
   canManageCourses = true,
   onOpenCoursesModal,
+  onOpenCourseGdriveModal,
   onSaved,
   onNotify,
 }) {
@@ -60,10 +71,26 @@ export default function TaskModal({
   const [week, setWeek] = useState(1);
   const [deadline, setDeadline] = useState('');
   const [description, setDescription] = useState('');
+  const [submitViaGdrive, setSubmitViaGdrive] = useState(false);
+  const [gdriveLinkId, setGdriveLinkId] = useState('');
   const [existingUrls, setExistingUrls] = useState([]);
   const [pendingFiles, setPendingFiles] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const selectedCourse = useMemo(
+    () => courses.find((c) => String(c.id) === String(courseId)) || null,
+    [courses, courseId]
+  );
+  const courseGdriveLinks = useMemo(
+    () => (Array.isArray(selectedCourse?.gdrive_links) ? selectedCourse.gdrive_links : []),
+    [selectedCourse]
+  );
+  const selectedGdriveLink = useMemo(
+    () => courseGdriveLinks.find((item) => String(item.id) === String(gdriveLinkId)) || null,
+    [courseGdriveLinks, gdriveLinkId]
+  );
+  const canManageSelectedCourseLinks = canManageCourses || hasLockedCourse;
 
   useDialogA11y({ isOpen, onClose, disabled: submitting, containerRef: dialogRef });
 
@@ -96,6 +123,8 @@ export default function TaskModal({
       setWeek(initialTask.week || 1);
       setDeadline(toWibDateTimeLocal(initialTask.deadline));
       setDescription(initialTask.description || '');
+      setSubmitViaGdrive(Boolean(initialTask.submit_via_gdrive));
+      setGdriveLinkId(initialTask.gdrive_link_id ? String(initialTask.gdrive_link_id) : '');
       setExistingUrls(Array.isArray(initialTask.image_urls) ? initialTask.image_urls : []);
       setPendingFiles([]);
     } else {
@@ -116,6 +145,8 @@ export default function TaskModal({
       setWeek(draft?.week ? Number(draft.week) : 1);
       setDeadline(draft?.deadline || '');
       setDescription(draft?.description || '');
+      setSubmitViaGdrive(Boolean(draft?.submitViaGdrive));
+      setGdriveLinkId(draft?.gdriveLinkId ? String(draft.gdriveLinkId) : '');
       setExistingUrls([]);
       setPendingFiles([]);
     }
@@ -131,6 +162,25 @@ export default function TaskModal({
     }
   }, [isOpen, initialTask, courseId, courses, hasLockedCourse, lockedCourseId]);
 
+  // Sync selected Google Drive link with the active course's links
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!submitViaGdrive) return;
+    if (courseGdriveLinks.length === 0) {
+      if (gdriveLinkId !== '') setGdriveLinkId('');
+      return;
+    }
+    if (courseGdriveLinks.length === 1) {
+      const onlyId = String(courseGdriveLinks[0].id);
+      if (gdriveLinkId !== onlyId) setGdriveLinkId(onlyId);
+      return;
+    }
+    const stillValid = courseGdriveLinks.some((item) => String(item.id) === String(gdriveLinkId));
+    if (!stillValid) {
+      setGdriveLinkId(String(courseGdriveLinks[0].id));
+    }
+  }, [isOpen, submitViaGdrive, courseGdriveLinks, gdriveLinkId]);
+
   // Auto-save draft to localStorage while adding a new task
   useEffect(() => {
     if (!isOpen || initialTask || activeSessionKeyRef.current !== 'new') return;
@@ -144,8 +194,10 @@ export default function TaskModal({
       week,
       deadline,
       description,
+      submitViaGdrive,
+      gdriveLinkId,
     });
-  }, [isOpen, initialTask, courseId, title, week, deadline, description]);
+  }, [isOpen, initialTask, courseId, title, week, deadline, description, submitViaGdrive, gdriveLinkId]);
 
   useEffect(() => {
     return () => {
@@ -164,6 +216,8 @@ export default function TaskModal({
     setWeek(1);
     setDeadline('');
     setDescription('');
+    setSubmitViaGdrive(false);
+    setGdriveLinkId('');
     setExistingUrls([]);
     setPendingFiles([]);
     onNotify('Form tugas dikosongkan');
@@ -213,6 +267,16 @@ export default function TaskModal({
       onNotify('Judul tugas dan deadline wajib diisi', 'error');
       return;
     }
+    if (submitViaGdrive) {
+      if (courseGdriveLinks.length === 0) {
+        onNotify('Mata kuliah ini belum memiliki link Google Drive. Tambahkan link terlebih dahulu.', 'error');
+        return;
+      }
+      if (!selectedGdriveLink) {
+        onNotify('Pilih link Google Drive pengumpulan yang sesuai', 'error');
+        return;
+      }
+    }
 
     setSubmitting(true);
     try {
@@ -230,6 +294,8 @@ export default function TaskModal({
         deadline: `${deadline}:00+07:00`,
         description: description.trim() || null,
         image_urls: finalImageUrls,
+        submit_via_gdrive: submitViaGdrive,
+        gdrive_link_id: submitViaGdrive && selectedGdriveLink ? Number(selectedGdriveLink.id) : null,
       };
 
       if (initialTask) {
@@ -249,7 +315,9 @@ export default function TaskModal({
     }
   }
 
-  const hasDraftInput = Boolean(title || deadline || description || pendingFiles.length > 0);
+  const hasDraftInput = Boolean(
+    title || deadline || description || submitViaGdrive || pendingFiles.length > 0
+  );
 
   return (
     <div className="animate-overlay-fade fixed inset-0 z-50 bg-[#0B1F15]/60 flex items-center justify-center p-4">
@@ -407,9 +475,118 @@ export default function TaskModal({
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Detail pengerjaan, format file, atau tautan pengumpulan (Google Classroom/Drive)..."
+              placeholder="Detail pengerjaan, format file, atau catatan tambahan..."
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#868E88] text-sm text-[#141816] placeholder-[#59635D] focus:border-[#165B3A]"
             />
+          </div>
+
+          {/* Google Drive Submission Checkbox */}
+          <div className="rounded-xl border border-[#D4DFD8] bg-[#F7FBF8] p-3.5 space-y-3">
+            <label
+              htmlFor="task-submit-gdrive"
+              className="flex items-start gap-3 select-none"
+            >
+              <input
+                id="task-submit-gdrive"
+                type="checkbox"
+                checked={submitViaGdrive}
+                onChange={(e) => setSubmitViaGdrive(e.target.checked)}
+                className="mt-0.5 h-5 w-5 rounded border-[#73867B] text-[#165B3A] focus:ring-[#165B3A] shrink-0"
+              />
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold text-[#102118]">
+                  Dikumpulkan melalui Google Drive
+                </span>
+                <span className="block text-xs text-[#3F5047] mt-0.5">
+                  Jika dicentang, link Google Drive mata kuliah akan ditampilkan di baris paling bawah deskripsi pada dashboard.
+                </span>
+              </span>
+            </label>
+
+            {submitViaGdrive && (
+              <div className="pt-1 pl-0 sm:pl-8 space-y-2.5">
+                {courseGdriveLinks.length === 0 ? (
+                  <div className="rounded-lg bg-[#FEF3C7] border border-[#D97706]/45 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-start gap-2 text-xs text-[#92400E] font-medium">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>
+                        Mata kuliah ini belum memiliki link Google Drive. Tambahkan link terlebih dahulu agar dapat dipilih.
+                      </span>
+                    </div>
+                    {canManageSelectedCourseLinks && (onOpenCourseGdriveModal || onOpenCoursesModal) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          if (onOpenCourseGdriveModal) {
+                            onOpenCourseGdriveModal(Number(courseId));
+                          } else if (onOpenCoursesModal) {
+                            onOpenCoursesModal();
+                          }
+                        }}
+                        className="btn-press inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-lg bg-[#165B3A] hover:bg-[#124B30] text-white text-xs font-semibold shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Tambah Link GDrive</span>
+                      </button>
+                    )}
+                  </div>
+                ) : courseGdriveLinks.length === 1 ? (
+                  <div className="rounded-lg bg-white border border-[#D4DFD8] px-3 py-2.5 space-y-1">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#14532D]">
+                      <FolderOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{courseGdriveLinks[0].title}</span>
+                    </div>
+                    <a
+                      href={courseGdriveLinks[0].url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-[#14532D] underline hover:text-[#0E3B26] break-all font-medium"
+                    >
+                      <span>{courseGdriveLinks[0].url}</span>
+                      <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    </a>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div>
+                      <label
+                        htmlFor="task-gdrive-link-select"
+                        className="block text-xs font-semibold text-[#102118] mb-1"
+                      >
+                        Pilih Link Pengumpulan Google Drive <span className="text-[#991B1B]">*</span>
+                      </label>
+                      <select
+                        id="task-gdrive-link-select"
+                        required
+                        value={gdriveLinkId}
+                        onChange={(e) => setGdriveLinkId(e.target.value)}
+                        className="w-full min-h-[44px] px-3 py-2 rounded-lg border border-[#73867B] bg-white text-xs font-medium text-[#102118] focus:border-[#165B3A]"
+                      >
+                        {courseGdriveLinks.map((item) => (
+                          <option key={item.id} value={String(item.id)}>
+                            {item.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {selectedGdriveLink && (
+                      <div className="rounded-lg bg-white border border-[#D4DFD8] px-3 py-2 text-xs">
+                        <a
+                          href={selectedGdriveLink.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[#14532D] underline hover:text-[#0E3B26] break-all font-medium"
+                        >
+                          <span>{selectedGdriveLink.url}</span>
+                          <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Image Upload Drag & Drop + Keyboard Accessible Button */}
