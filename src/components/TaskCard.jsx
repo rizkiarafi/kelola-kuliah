@@ -1,28 +1,7 @@
 import React from 'react';
-import { AlertCircle, CalendarClock, Pencil, Trash2, ZoomIn } from 'lucide-react';
+import { AlertCircle, CalendarClock, FolderOpen, Pencil, Trash2 } from 'lucide-react';
 import { formatDeadlineWib, getCountdownInfo } from '../utils/wibTime';
-
-function renderDescriptionWithLinks(text) {
-  if (!text) return null;
-  const urlRegex = /(https?:\/\/[^\s]+)/g;
-  const parts = text.split(urlRegex);
-  return parts.map((part, idx) => {
-    if (/^https?:\/\/[^\s]+$/.test(part)) {
-      return (
-        <a
-          key={idx}
-          href={part}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-[#14532D] underline hover:text-[#0E3B26] break-all font-medium"
-        >
-          {part}
-        </a>
-      );
-    }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
-  });
-}
+import { getDescriptionPreview } from '../utils/markdownPreview';
 
 export default function TaskCard({
   task,
@@ -31,14 +10,13 @@ export default function TaskCard({
   canManage,
   onEdit,
   onRequestDelete,
-  onOpenLightbox,
+  onSelectTask,
 }) {
   const showManageActions = canManage !== undefined ? canManage : isAdmin;
   const countdown = getCountdownInfo(task.deadline, nowMs);
   const images = Array.isArray(task.image_urls) ? task.image_urls : [];
-  const visibleImages = images.slice(0, 3);
-  const extraCount = images.length > 3 ? images.length - 3 : 0;
   const gdriveLink = task.submit_via_gdrive && task.gdrive_link?.url ? task.gdrive_link : null;
+  const { firstLine, hasMore } = getDescriptionPreview(task.description);
 
   let statusBadge = (
     <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#E6F4EC] text-[#14532D] text-xs font-semibold">
@@ -78,7 +56,7 @@ export default function TaskCard({
 
   return (
     <article
-      className={`group task-card-interactive rounded-2xl border border-[#D4DFD8] p-5 flex flex-col justify-between hover:border-[#73867B] ${urgencyEdgeClass} ${
+      className={`relative group task-card-interactive rounded-2xl border border-[#D4DFD8] p-5 flex flex-col justify-between hover:border-[#165B3A]/60 focus-within:ring-2 focus-within:ring-[#165B3A]/35 focus-within:border-[#165B3A] ${urgencyEdgeClass} ${
         countdown.isExpired ? 'bg-white bg-hatched' : 'bg-white'
       }`}
     >
@@ -97,10 +75,13 @@ export default function TaskCard({
           <div className="flex items-center gap-1.5">
             {statusBadge}
             {showManageActions && (
-              <div className="flex items-center gap-1.5 ml-1">
+              <div className="relative z-10 flex items-center gap-1.5 ml-1">
                 <button
                   type="button"
-                  onClick={() => onEdit(task)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit(task);
+                  }}
                   className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg border border-transparent text-[#3F5047] hover:text-[#14532D] hover:bg-[#E6F4EC] hover:border-[#D4DFD8]"
                   title="Edit tugas"
                   aria-label={`Edit tugas ${task.title}`}
@@ -109,7 +90,10 @@ export default function TaskCard({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onRequestDelete(task)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRequestDelete(task);
+                  }}
                   className="btn-press inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-lg border border-transparent text-[#3F5047] hover:text-[#991B1B] hover:bg-[#FEE2E2] hover:border-[#FECACA]"
                   title="Hapus tugas"
                   aria-label={`Hapus tugas ${task.title}`}
@@ -121,73 +105,66 @@ export default function TaskCard({
           </div>
         </div>
 
-        {/* Body */}
+        {/* Title with stretched card trigger */}
         <h3 className="text-base font-semibold text-[#102118] group-hover:text-[#14532D] transition-colors mt-3 leading-snug">
-          {task.title}
+          <button
+            type="button"
+            onClick={() => onSelectTask(task)}
+            className="text-left w-full rounded-md after:content-[''] after:absolute after:inset-0"
+          >
+            {task.title}
+          </button>
         </h3>
 
-        {(task.description || gdriveLink) && (
-          <div className="text-sm text-[#3F5047] mt-1.5 whitespace-pre-line leading-relaxed space-y-1">
-            {task.description && <p>{renderDescriptionWithLinks(task.description)}</p>}
-            {gdriveLink && (
-              <p className="break-words">
-                <span className="font-semibold text-[#102118]">{gdriveLink.title}:</span>{' '}
-                <a
-                  href={gdriveLink.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#14532D] underline hover:text-[#0E3B26] break-all font-medium"
-                >
-                  {gdriveLink.url}
-                </a>
+        {/* Horizontal Preview Row: First-line description (left) + Single thumbnail (right) */}
+        <div className="mt-2.5 flex items-start justify-between gap-3.5">
+          <div className="flex-1 min-w-0 space-y-1.5">
+            {firstLine ? (
+              <p className="text-sm text-[#3F5047] leading-relaxed line-clamp-2 break-words">
+                {firstLine}
               </p>
+            ) : (
+              images.length > 0 &&
+              !gdriveLink && (
+                <p className="text-sm text-[#4E5E55] leading-relaxed">
+                  Lampiran foto tersedia. Klik untuk lihat detail.
+                </p>
+              )
             )}
-          </div>
-        )}
 
-        {/* Direct Thumbnail Gallery */}
-        {visibleImages.length > 0 && (
-          <div className="mt-3.5 flex items-center gap-2.5 flex-wrap">
-            {visibleImages.map((url, idx) => {
-              const showExtraOverlay = idx === 2 && extraCount > 0;
-              return (
-                <button
-                  key={`${url}-${idx}`}
-                  type="button"
-                  onClick={() => onOpenLightbox(images, idx, task.title)}
-                  className="btn-press group/thumb relative h-20 w-24 rounded-lg overflow-hidden border border-[#D4DFD8] bg-[#EBF5EF] shrink-0"
-                  aria-label={`Perbesar lampiran ${idx + 1} dari ${images.length} untuk ${task.title}`}
-                >
-                  <img
-                    src={url}
-                    alt={`Lampiran ${task.title} ${idx + 1}`}
-                    width={96}
-                    height={80}
-                    className="h-full w-full object-cover group-hover/thumb:scale-105 transition-transform duration-200 ease-out"
-                    loading="lazy"
-                  />
-                  {showExtraOverlay ? (
-                    <div className="absolute inset-0 bg-[#0B1F15]/70 flex items-center justify-center text-white text-sm font-semibold">
-                      +{extraCount}
-                    </div>
-                  ) : (
-                    <>
-                      <div className="hidden sm:flex absolute inset-0 bg-black/0 group-hover/thumb:bg-black/40 items-center justify-center opacity-0 group-hover/thumb:opacity-100 transition-opacity">
-                        <ZoomIn className="w-5 h-5 text-white drop-shadow" aria-hidden="true" />
-                      </div>
-                      <span
-                        aria-hidden="true"
-                        className="sm:hidden absolute bottom-1 right-1 inline-flex items-center justify-center w-6 h-6 rounded-md bg-[#0B1F15]/75 text-white"
-                      >
-                        <ZoomIn className="w-3.5 h-3.5" />
-                      </span>
-                    </>
-                  )}
-                </button>
-              );
-            })}
+            {gdriveLink && (
+              <span className="inline-flex items-center gap-1.5 max-w-full px-2 py-0.5 rounded-md bg-[#F2F7F4] border border-[#D4DFD8] text-xs font-medium text-[#14532D]">
+                <FolderOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{gdriveLink.title}</span>
+              </span>
+            )}
+
+            <span className="block text-xs font-semibold text-[#14532D] group-hover:underline">
+              {hasMore || images.length > 0 || gdriveLink ? 'Lihat detail lengkap' : 'Lihat detail'}
+            </span>
           </div>
-        )}
+
+          {images.length > 0 && (
+            <div className="relative shrink-0 w-20 h-[64px] sm:w-24 sm:h-[72px] rounded-xl overflow-hidden border border-[#D4DFD8] bg-[#EBF5EF]">
+              <img
+                src={images[0]}
+                alt={`Pratinjau lampiran ${task.title}`}
+                width={96}
+                height={72}
+                loading="lazy"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200 ease-out"
+              />
+              {images.length > 1 && (
+                <span
+                  aria-label={`${images.length} lampiran foto`}
+                  className="absolute bottom-1 right-1 bg-[#0B1F15]/80 text-white font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded-md tabular-nums"
+                >
+                  +{images.length - 1}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Footer: Deadline WIB & Countdown */}

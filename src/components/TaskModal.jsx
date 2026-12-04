@@ -467,7 +467,7 @@ export default function TaskModal({
                 Deskripsi / Instruksi Tugas (Opsional)
               </label>
               <span className="text-xs text-[#59635D]">
-                Link (https://...) akan otomatis bisa diklik
+                Mendukung format Markdown (heading, daftar, kode, dan link otomatis)
               </span>
             </div>
             <textarea
@@ -498,7 +498,7 @@ export default function TaskModal({
                   Dikumpulkan melalui Google Drive
                 </span>
                 <span className="block text-xs text-[#3F5047] mt-0.5">
-                  Jika dicentang, link Google Drive mata kuliah akan ditampilkan di baris paling bawah deskripsi pada dashboard.
+                  Jika dicentang, link Google Drive mata kuliah akan ditampilkan di modal detail tugas.
                 </span>
               </span>
             </label>

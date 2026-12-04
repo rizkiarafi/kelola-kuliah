@@ -7,10 +7,11 @@ const FOCUSABLE_SELECTOR =
  * Traps keyboard focus inside an open modal/drawer, handles Escape to close,
  * and restores focus to the trigger element when closed.
  */
-export default function useDialogA11y({ isOpen, onClose, disabled = false, containerRef }) {
+export default function useDialogA11y({ isOpen, onClose, disabled = false, paused = false, containerRef }) {
   const previousFocusRef = useRef(null);
   const onCloseRef = useRef(onClose);
   const disabledRef = useRef(disabled);
+  const pausedRef = useRef(paused);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -19,6 +20,10 @@ export default function useDialogA11y({ isOpen, onClose, disabled = false, conta
   useEffect(() => {
     disabledRef.current = disabled;
   }, [disabled]);
+
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -38,6 +43,7 @@ export default function useDialogA11y({ isOpen, onClose, disabled = false, conta
     });
 
     function handleKeyDown(e) {
+      if (pausedRef.current) return;
       const container = containerRef?.current;
       if (!container) return;
 

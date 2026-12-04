@@ -114,7 +114,7 @@ export default function LightboxModal({ images, currentIndex, title = '', onChan
       aria-modal="true"
       aria-label="Pratinjau lampiran gambar"
       tabIndex={-1}
-      className="animate-overlay-fade fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center p-4"
+      className="animate-overlay-fade fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center p-4"
       onClick={onClose}
     >
       {/* Top Toolbar */}

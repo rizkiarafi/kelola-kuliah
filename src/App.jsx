@@ -28,6 +28,7 @@ import LightboxModal from './components/LightboxModal';
 import LoginModal from './components/LoginModal';
 import CourseModal from './components/CourseModal';
 import TaskModal from './components/TaskModal';
+import TaskDetailModal from './components/TaskDetailModal';
 import Toast from './components/Toast';
 
 export default function App() {
@@ -57,6 +58,7 @@ export default function App() {
   const [deletingTask, setDeletingTask] = useState(false);
 
   const [lightboxState, setLightboxState] = useState({ images: [], index: 0, title: '' });
+  const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [pjAccounts, setPjAccounts] = useState([]);
   const [pjLoading, setPjLoading] = useState(false);
   const [pjError, setPjError] = useState('');
@@ -402,6 +404,10 @@ export default function App() {
   );
 
   const nearestTask = activeTasks[0] || null;
+  const selectedTask = useMemo(
+    () => tasks.find((t) => t.id === selectedTaskId) || null,
+    [tasks, selectedTaskId]
+  );
 
   const filteredTasks = useMemo(() => {
     const base = activeTab === 'expired' ? expiredTasks : activeTasks;
@@ -915,7 +921,7 @@ export default function App() {
                           setTaskModalOpen(true);
                         }}
                         onRequestDelete={(item) => setConfirmDeleteTask(item)}
-                        onOpenLightbox={(images, index, title = '') => setLightboxState({ images, index, title })}
+                        onSelectTask={(item) => setSelectedTaskId(item.id)}
                       />
                     ))}
                   </div>
@@ -974,6 +980,27 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Task Detail Modal */}
+      <TaskDetailModal
+        task={selectedTask}
+        nowMs={nowMs}
+        canManage={
+          selectedTask
+            ? isAdmin || (isPj && Number(selectedTask.course_id) === Number(pjCourseId))
+            : false
+        }
+        isLightboxOpen={lightboxState.images.length > 0}
+        onClose={() => setSelectedTaskId(null)}
+        onEdit={(item) => {
+          setEditingTask(item);
+          setTaskModalOpen(true);
+        }}
+        onRequestDelete={(item) => setConfirmDeleteTask(item)}
+        onOpenLightbox={(images, index, title = '') =>
+          setLightboxState({ images, index, title })
+        }
+      />
 
       {/* Lightbox */}
       <LightboxModal
